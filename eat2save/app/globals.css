@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+/* Bảng màu xanh lá (chống lãng phí). Tất cả cặp chữ/nền dùng trong app đạt ≥ 4.5:1 (L-19). */
+@theme {
+  --color-brand-50: #f0fdf4;
+  --color-brand-100: #dcfce7;
+  --color-brand-600: #16a34a;
+  --color-brand-700: #15803d; /* chữ trắng trên nền này: 5.0:1 */
+  --color-brand-800: #166534; /* 7.1:1 trên trắng */
+  --color-brand-900: #14532d;
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  background: #f7fbf7;
+  color: #111827;
+  /* Chữ co giãn nhẹ theo bề rộng màn hình: 15px (máy 320px) → 16px (≥ 400px). Ô nhập vẫn ≥ 16px để iOS không tự zoom. */
+  font-size: clamp(15px, 13.4px + 0.4vw, 16px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 300px;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  /* Email, mã, STK dài không làm tràn ngang trên máy nhỏ */
+  overflow-wrap: anywhere;
+}
+
+img,
+svg,
+video,
+iframe {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea {
+  font-size: max(16px, 1rem);
+}
+
+/* Lưới tự co: mỗi ô rộng tối thiểu --min (mặc định 16rem), không bao giờ rộng hơn màn hình. */
+.auto-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--min, 16rem)), 1fr));
+}
+
+/* Tiêu đề co theo màn hình */
+.title-fluid {
+  font-size: clamp(1.375rem, 1.1rem + 1.4vw, 2rem);
+  line-height: 1.2;
+}
+
+/* Chừa vùng an toàn (tai thỏ, thanh home iPhone) */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.safe-x {
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+/* L-20: viền focus luôn nhìn thấy được khi dùng bàn phím */
+:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 100;
+  background: #14532d;
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.skip-link:focus {
+  top: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Dải chip vuốt ngang: ẩn thanh cuộn (vẫn cuộn bằng tay / bàn phím được) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

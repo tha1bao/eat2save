@@ -1,0 +1,9 @@
+# Sao chép thành .dev.vars (đã gitignore) rồi điền giá trị. Production: wrangler secret put <TÊN>
+BETTER_AUTH_SECRET=thay-bang-chuoi-ngau-nhien-it-nhat-32-ky-tu
+BETTER_AUTH_URL=http://localhost:5173
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+SEPAY_WEBHOOK_API_KEY=thay-bang-chuoi-ngau-nhien
+# Danh sách email admin, cách nhau bằng dấu phẩy
+ADMIN_EMAILS=admin@eat2save.local
+SENTRY_DSN=

@@ -1,0 +1,14 @@
+{
+  "name": "eat2save-kit",
+  "private": true,
+  "description": "Gốc repo: toàn bộ code nằm trong eat2save/. Các lệnh dưới đây chỉ chuyển tiếp vào đó.",
+  "scripts": {
+    "dev": "npm --prefix eat2save run dev",
+    "build": "npm --prefix eat2save run build",
+    "typecheck": "npm --prefix eat2save run typecheck",
+    "test": "npm --prefix eat2save run test",
+    "db:migrate:local": "npm --prefix eat2save run db:migrate:local",
+    "db:seed": "npm --prefix eat2save run db:seed",
+    "sepay:mock": "npm --prefix eat2save run sepay:mock --"
+  }
+}

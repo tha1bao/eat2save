@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "eat2save",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  // Worker entry riêng: bọc handler của vinext + thêm scheduled() cho Cron Trigger.
+  "main": "./worker/index.ts",
+  "assets": {
+    "directory": "dist/client",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "binding": "ASSETS",
+    "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*"]
+  },
+  "observability": { "enabled": true },
+  // D1: database_id là giá trị giữ chỗ, chỉ dùng local. Khi deploy (Bước 6) thay bằng id thật.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "eat2save-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "eat2save-images" }],
+  // Email Sending: local là giả lập (log ra console), không gửi thật.
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": {
+    "APP_URL": "http://localhost:5173",
+    // Chưa có domain (SPEC mục 12). Điền khi đã mua domain.
+    "EMAIL_FROM_DOMAIN": "",
+    // Tài khoản nhận tiền của E2S (hiện trên VietQR). Điền giá trị thật khi deploy.
+    "SEPAY_BANK_CODE": "MBBank",
+    "SEPAY_BANK_ACCOUNT": "0000000000",
+    "SEPAY_ACCOUNT_NAME": "EAT2SAVE DEMO"
+  },
+  "triggers": {
+    // */5: hết hạn đơn, no-show, nhắc lấy hàng, gửi lại email lỗi.
+    // 0 17 * * *: 00:00 giờ VN – hết hạn Rescue Points.
+    "crons": ["*/5 * * * *", "0 17 * * *"]
+  }
+}
