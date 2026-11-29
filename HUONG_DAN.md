@@ -1,4 +1,4 @@
-# EatTwoSave – Hướng dẫn triển khai với Claude Code (theo quy trình video 200Lab)
+# Eat2Save – Hướng dẫn triển khai với Claude Code (theo quy trình video 200Lab)
 
 Bộ này gồm:
 - `SPEC.md` – đặc tả nghiệp vụ (đã điền sẵn từ quyết định CP3/CP4, còn vài mục `[MỞ]`)
@@ -135,7 +135,7 @@ Các mục làm ở bước này: **L-01, L-02, L-03, L-04, L-05, L-07, L-08, L-
 Với **mỗi mục**, `/clear` rồi dán prompt mẫu, thay `L-xx`:
 ```
 Mở LAUNCH_CHECKLIST.md, chỉ làm đúng mục L-xx. Không đụng mục khác.
-1. Đọc cột "Áp vào EatTwoSave" và kiểm tra code hiện tại đã đạt chưa.
+1. Đọc cột "Áp vào Eat2Save" và kiểm tra code hiện tại đã đạt chưa.
 2. Nếu chưa: sửa code, viết test có mã L-xx trong tên (nếu mục kiểm được bằng test).
 3. Chạy đúng các bước ở cột "Cách kiểm", cho tôi xem kết quả thật (output lệnh / tên test pass).
 4. Chỉ khi kiểm đạt mới đánh [x] và ghi bằng chứng ngắn vào dòng L-xx.

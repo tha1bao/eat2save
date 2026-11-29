@@ -9,7 +9,7 @@ function esc(s: string): string {
 function layout(title: string, bodyHtml: string): string {
   return `<!doctype html><html lang="vi"><body style="margin:0;background:#f0fdf4;font-family:Arial,sans-serif;color:#14532d">
 <div style="max-width:520px;margin:0 auto;padding:24px">
-<p style="font-size:20px;font-weight:bold;color:#166534;margin:0 0 16px">EatTwoSave</p>
+<p style="font-size:20px;font-weight:bold;color:#166534;margin:0 0 16px">Eat2Save</p>
 <div style="background:#fff;border-radius:12px;padding:20px;color:#1f2937">
 <h1 style="font-size:18px;margin:0 0 12px;color:#14532d">${esc(title)}</h1>${bodyHtml}
 </div>
@@ -23,18 +23,18 @@ const button = (href: string, label: string) =>
 export function verifyEmail(to: string, url: string): EmailMessage {
   return {
     to,
-    subject: "Xác minh email EatTwoSave",
+    subject: "Xác minh email Eat2Save",
     html: layout("Xác minh email của bạn", `<p>Bấm nút dưới đây để xác minh email và bắt đầu đặt deal.</p>${button(url, "Xác minh email")}<p style="font-size:12px">Nếu bạn không đăng ký, hãy bỏ qua email này.</p>`),
-    text: `Xác minh email EatTwoSave: ${url}`,
+    text: `Xác minh email Eat2Save: ${url}`,
   };
 }
 
 export function resetPassword(to: string, url: string): EmailMessage {
   return {
     to,
-    subject: "Đặt lại mật khẩu EatTwoSave",
+    subject: "Đặt lại mật khẩu Eat2Save",
     html: layout("Đặt lại mật khẩu", `<p>Bấm nút dưới đây để đặt mật khẩu mới. Liên kết có hạn sử dụng ngắn.</p>${button(url, "Đặt lại mật khẩu")}`),
-    text: `Đặt lại mật khẩu EatTwoSave: ${url}`,
+    text: `Đặt lại mật khẩu Eat2Save: ${url}`,
   };
 }
 
@@ -104,7 +104,7 @@ export function storeApproved(to: string, storeName: string, url: string): Email
   return {
     to,
     subject: `Quán ${storeName} đã được duyệt`,
-    html: layout("Quán đã được duyệt", `<p><b>${esc(storeName)}</b> đã hoạt động trên EatTwoSave. Bạn có thể đăng deal ngay.</p>${button(url, "Đăng deal")}`),
+    html: layout("Quán đã được duyệt", `<p><b>${esc(storeName)}</b> đã hoạt động trên Eat2Save. Bạn có thể đăng deal ngay.</p>${button(url, "Đăng deal")}`),
     text: `Quán ${storeName} đã được duyệt. Đăng deal: ${url}`,
   };
 }

@@ -1,4 +1,4 @@
-# EatTwoSave – SPEC (đặc tả nghiệp vụ MVP)
+# Eat2Save – SPEC (đặc tả nghiệp vụ MVP)
 
 > **v1.0 – 29/11/2026.** Nguồn: quyết định CP3/CP4 của nhóm GR1 – EXE101; v0.2 thêm mục 17 (checklist 20 việc trước launch); v1.0 chốt toàn bộ mục `[MỞ]` qua phỏng vấn (xem mục 18).
 > Mỗi luật nghiệp vụ có mã `BR-xx`, mỗi yêu cầu trước launch có mã `L-xx` (xem `LAUNCH_CHECKLIST.md`). **Mỗi BR phải có ít nhất 1 test** mang đúng mã đó trong tên test.
@@ -9,7 +9,7 @@
 
 ## 1. Tổng quan
 
-EatTwoSave (đọc "Eat-Two-Save") là web app **mobile-first** giúp cửa hàng ăn uống bán thực phẩm còn tốt nhưng dư cuối ngày với giá giảm, khách đặt và trả tiền online rồi **tự đến quán lấy**.
+Eat2Save là web app **mobile-first** giúp cửa hàng ăn uống bán thực phẩm còn tốt nhưng dư cuối ngày với giá giảm, khách đặt và trả tiền online rồi **tự đến quán lấy**.
 
 - Khu vực ra mắt: **Hòa Lạc** (Hà Nội). Ngày ra mắt công khai: 05/04/2027.
 - Loại cửa hàng ngay từ MVP: **tiệm bánh, quán cà phê, quán cơm**.

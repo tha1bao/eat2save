@@ -1,12 +1,12 @@
-# EatTwoSave – Checklist 20 việc trước khi launch
+# Eat2Save – Checklist 20 việc trước khi launch
 
-> Nguồn: video "Claude ơi, mình sắp launch… làm giúp mình 20 việc này" (@ghuypham.dev), đã chuyển sang stack của EatTwoSave (Cloudflare Workers + D1 + R2 + Better Auth + SePay).
+> Nguồn: video "Claude ơi, mình sắp launch… làm giúp mình 20 việc này" (@ghuypham.dev), đã chuyển sang stack của Eat2Save (Cloudflare Workers + D1 + R2 + Better Auth + SePay).
 > **Cách dùng (lời khuyên quan trọng nhất của video):** không dán cả danh sách vào một prompt dài vì Claude sẽ bỏ sót. Làm **từng mục một**: Claude làm → chạy phần "Cách kiểm" → đánh dấu `[x]` và ghi bằng chứng (tên test, lệnh, ảnh chụp) ở cột cuối.
 > Mã `L-xx` dùng trong tên test giống như `BR-xx`.
 
 ## A. Bí mật và phân quyền
 
-| # | Việc | Áp vào EatTwoSave | Cách kiểm | Xong |
+| # | Việc | Áp vào Eat2Save | Cách kiểm | Xong |
 |---|---|---|---|---|
 | L-01 | Để key bí mật trong biến môi trường phía server | `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_SECRET`, `SEPAY_WEBHOOK_API_KEY` chỉ nằm trong `.dev.vars` (local) và `wrangler secret` (production). Không có key nào trong code client. | Build rồi tìm trong thư mục build: `grep -r "SEPAY\|CLIENT_SECRET\|sk-" <thư mục build client>` không ra kết quả | [ ] |
 | L-02 | Thêm `.env` vào `.gitignore` | `.gitignore` có `.env*`, `.dev.vars*`, `*.secrets.json`, `.wrangler/` | `git check-ignore .dev.vars eat2save.secrets.json` in ra cả hai; `git log -p | grep -i secret` sạch | [ ] |
@@ -15,7 +15,7 @@
 
 ## B. Chặn lạm dụng
 
-| # | Việc | Áp vào EatTwoSave | Cách kiểm | Xong |
+| # | Việc | Áp vào Eat2Save | Cách kiểm | Xong |
 |---|---|---|---|---|
 | L-05 | Giới hạn tần suất (rate limit) cho đăng nhập và API tốn kém | Đăng nhập/đăng ký/quên mật khẩu 5 lần/phút/IP (BR-04); tạo đơn 10 lần/phút/người; upload ảnh 20 lần/giờ/quán. Dùng Rate Limiting binding của Workers hoặc bảng đếm trong D1. | Test `L-05`: lần thứ 6 trong 1 phút ⇒ 429 | [ ] |
 | L-06 | Đặt hạn mức chi tiêu cho tài khoản trả phí | App hiện **không gọi AI**, nên áp cho các tài khoản tính tiền: bật thông báo ngân sách/usage trong Cloudflare Billing (Workers, R2, Email), theo dõi hạn mức giao dịch của gói SePay. Nếu sau này thêm AI thì đặt hạn mức tháng ngay khi tạo key. | Ảnh chụp màn hình cài đặt thông báo ngân sách | [ ] |
@@ -24,7 +24,7 @@
 
 ## C. Đăng nhập và dữ liệu nhạy cảm
 
-| # | Việc | Áp vào EatTwoSave | Cách kiểm | Xong |
+| # | Việc | Áp vào Eat2Save | Cách kiểm | Xong |
 |---|---|---|---|---|
 | L-09 | Bật HTTPS | Workers + custom domain tự có HTTPS; bật thêm **Always Use HTTPS** và **HSTS** trong dashboard Cloudflare. | `curl -I http://<domain>` ⇒ 301 sang https; header `strict-transport-security` có mặt | [ ] |
 | L-10 | Cookie đăng nhập `HttpOnly` + `Secure` | Cấu hình Better Auth: cookie phiên `HttpOnly`, `Secure`, `SameSite=Lax`. | DevTools → Application → Cookies: cột HttpOnly và Secure đều tích | [ ] |
@@ -34,7 +34,7 @@
 
 ## D. Vận hành
 
-| # | Việc | Áp vào EatTwoSave | Cách kiểm | Xong |
+| # | Việc | Áp vào Eat2Save | Cách kiểm | Xong |
 |---|---|---|---|---|
 | L-14 | Cập nhật thư viện có lỗ hổng | Chạy `npm audit`, sửa hết mức high/critical. | `npm audit --audit-level=high` báo 0 lỗ hổng | [ ] |
 | L-15 | Bật sao lưu database tự động | D1 có **Time Travel** (khôi phục về thời điểm bất kỳ trong khoảng lưu giữ). Thêm Cron hằng ngày `wrangler d1 export` / export ra R2 làm bản sao thứ hai. | Bản export mới nhất có trong R2 | [ ] |
@@ -43,7 +43,7 @@
 
 ## E. Trợ năng (accessibility)
 
-| # | Việc | Áp vào EatTwoSave | Cách kiểm | Xong |
+| # | Việc | Áp vào Eat2Save | Cách kiểm | Xong |
 |---|---|---|---|---|
 | L-18 | Thêm `alt` cho ảnh | Ảnh món, ảnh quán có `alt` mô tả (vd "Combo M tiệm bánh An An: 2 bánh mì, 1 bánh ngọt"); ảnh trang trí `alt=""`. | Lighthouse Accessibility không báo lỗi "image-alt" | [ ] |
 | L-19 | Sửa độ tương phản màu | Chữ thường đạt tỉ lệ ≥ 4.5:1 (chữ lớn ≥ 3:1), đặc biệt chữ giá giảm và nút trên nền xanh. | Lighthouse / axe không báo lỗi "color-contrast" | [ ] |

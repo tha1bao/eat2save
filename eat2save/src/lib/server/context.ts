@@ -25,7 +25,7 @@ export function getMailer(): Mailer {
   const domain = emailFromDomain();
   return {
     from: domain ? `no-reply@${domain}` : null,
-    send: (m) => getEnv().EMAIL.send({ from: { email: m.from, name: "EatTwoSave" }, to: m.to, subject: m.subject, html: m.html, text: m.text }),
+    send: (m) => getEnv().EMAIL.send({ from: { email: m.from, name: "Eat2Save" }, to: m.to, subject: m.subject, html: m.html, text: m.text }),
   };
 }
 

@@ -20,7 +20,7 @@ export function createAuth() {
       : undefined;
 
   return betterAuth({
-    appName: "EatTwoSave",
+    appName: "Eat2Save",
     baseURL,
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [String(env.APP_URL)],

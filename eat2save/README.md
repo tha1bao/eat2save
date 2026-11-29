@@ -1,4 +1,4 @@
-# EatTwoSave
+# Eat2Save
 
 Nền tảng bán đồ ăn còn ngon dư cuối ngày giá giảm 20–40% ở Hòa Lạc. Nghiệp vụ xem `SPEC.md`, điều kiện launch xem `LAUNCH_CHECKLIST.md`.
 

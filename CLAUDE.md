@@ -1,4 +1,4 @@
-# EatTwoSave – hướng dẫn cho Claude Code
+# Eat2Save – hướng dẫn cho Claude Code
 
 Đọc `SPEC.md` (và `LAUNCH_CHECKLIST.md` khi làm phần bảo mật / vận hành / trợ năng) trước khi làm bất cứ việc gì. SPEC.md là nguồn sự thật về nghiệp vụ; nếu code và SPEC mâu thuẫn, hỏi lại tôi, không tự đoán. Mục nào trong SPEC ghi `[MỞ]` thì phải hỏi tôi trước khi code phần đó.
 

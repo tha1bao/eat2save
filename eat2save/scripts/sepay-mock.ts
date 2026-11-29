@@ -37,7 +37,7 @@ async function main() {
     transactionDate: new Date().toISOString().slice(0, 19).replace("T", " "),
     accountNumber: "0000000000",
     code,
-    content: `${code} thanh toan EatTwoSave`,
+    content: `${code} thanh toan Eat2Save`,
     transferType: "in",
     transferAmount: amount,
     referenceCode: `MOCK${Date.now()}`,

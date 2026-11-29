@@ -5,7 +5,7 @@ import { pageActor } from "@/src/lib/server/page";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "EatTwoSave – Deal đồ ăn ngon giá cứu trợ ở Hòa Lạc", template: "%s · EatTwoSave" },
+  title: { default: "Eat2Save – Deal đồ ăn ngon giá cứu trợ ở Hòa Lạc", template: "%s · Eat2Save" },
   description: "Mua đồ ăn còn ngon dư cuối ngày giá giảm 20–40% từ tiệm bánh, quán cà phê, quán cơm ở Hòa Lạc. Đặt online, tự đến lấy.",
 };
 
@@ -54,7 +54,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <header className="sticky top-0 z-30 border-b border-green-100 bg-white/95 backdrop-blur" style={{ paddingTop: "env(safe-area-inset-top)" }}>
           <div className="safe-x mx-auto flex max-w-6xl items-center justify-between gap-3 py-3 sm:px-4 lg:px-6">
             <Link href={home} className="flex shrink-0 items-center gap-2 text-lg font-extrabold text-brand-800">
-              <span aria-hidden="true">🌿</span> EatTwoSave
+              <span aria-hidden="true">🌿</span> Eat2Save
             </Link>
             {/* Máy tính / tablet ngang: menu nằm trên thanh đầu trang */}
             <nav aria-label="Điều hướng chính" className="hidden md:block">
