@@ -1,13 +1,15 @@
 "use client";
-// Bản đồ quán (Goong qua MapLibre GL) + danh sách quán luôn hiện kèm (BR-37, L-20).
-// MapLibre chỉ tải ở trình duyệt, chỉ khi có Map Key. Vị trí người dùng chỉ dùng ở trình duyệt, không gửi lên server.
+// Bản đồ quán (MapLibre GL) + danh sách quán luôn hiện kèm (BR-37, L-20).
+// Nguồn bản đồ: Goong khi có Map Key, chưa có thì OpenFreeMap (src/lib/rules/map.ts). MapLibre chỉ tải ở trình duyệt.
+// Vị trí người dùng chỉ dùng ở trình duyệt, không gửi lên server.
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { Map as MlMap, Marker as MlMarker } from "maplibre-gl";
+import type { Map as MlMap, Marker as MlMarker, StyleSpecification } from "maplibre-gl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { MapStore } from "@/src/lib/data/discovery";
 import { distanceKm, formatDistance, type LatLng } from "@/src/lib/rules/geo";
+import { OPENFREEMAP_SOURCE, mapSource, preferLocalNames, type StyleJson } from "@/src/lib/rules/map";
 import { formatVnd } from "@/src/lib/rules/money";
 import { STORE_TYPE_ICON, STORE_TYPE_LABEL } from "@/src/components/ui";
 
@@ -118,32 +120,42 @@ export function StoreMap({ stores, total, mapKey, focusId, recLabel }: { stores:
   const returnFocus = useRef<HTMLElement | null>(null);
   /** Chỉ chuyển focus vào popup khi người dùng tự mở (không phải khi trang vừa tải với ?focus=). */
   const focusPopup = useRef(false);
-  const [mapState, setMapState] = useState<"off" | "loading" | "ready" | "error">(mapKey ? "loading" : "off");
+  const [mapState, setMapState] = useState<"loading" | "ready" | "error">("loading");
   const [selected, setSelected] = useState<string | null>(focusId);
   const [me, setMe] = useState<LatLng | null>(null);
   const [geo, setGeo] = useState<"idle" | "loading" | "done" | "denied">("idle");
 
-  // Tạo bản đồ một lần.
+  // Tạo bản đồ một lần: Goong khi có Map Key, chưa có thì OpenFreeMap (style tải trước để đổi nhãn sang tên tiếng Việt).
   useEffect(() => {
     const el = box.current;
-    if (!mapKey || !el) return;
+    if (!el) return;
+    const src = mapSource(mapKey);
     let cancelled = false;
     let map: MlMap | null = null;
-    loadMapLib()
-      .then((ml) => {
+    const style: Promise<string | StyleSpecification> =
+      src.provider === "goong"
+        ? Promise.resolve(src.styleUrl)
+        : fetch(src.styleUrl)
+            .then((r) => {
+              if (!r.ok) throw new Error(`Không tải được style bản đồ (${r.status})`);
+              return r.json() as Promise<StyleJson>;
+            })
+            .then((s) => preferLocalNames(s) as unknown as StyleSpecification);
+    Promise.all([loadMapLib(), style])
+      .then(([ml, mapStyle]) => {
         if (cancelled) return;
         libRef.current = ml;
         let loaded = false;
         map = new ml.Map({
           container: el,
-          style: `https://tiles.goong.io/assets/goong_map_web.json?api_key=${encodeURIComponent(mapKey)}`,
+          style: mapStyle,
           center: HOA_LAC,
           zoom: 13,
           attributionControl: { compact: true },
           // Điện thoại: một ngón tay vẫn cuộn trang, hai ngón mới kéo bản đồ (không kẹt cuộn).
           cooperativeGestures: window.matchMedia("(pointer: coarse)").matches,
           locale: LOCALE,
-          transformRequest: (url) => ({ url: withKey(url, mapKey) }),
+          ...(src.provider === "goong" ? { transformRequest: (url: string) => ({ url: withKey(url, src.key) }) } : {}),
         });
         map.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
         map.on("load", () => {
@@ -151,9 +163,10 @@ export function StoreMap({ stores, total, mapKey, focusId, recLabel }: { stores:
           if (!cancelled) setMapState("ready");
         });
         map.on("error", (e) => {
-          // Lỗi trước khi tải xong style (sai/thiếu key, mất mạng) ⇒ báo lỗi; lỗi lẻ một tile sau đó thì bỏ qua.
+          // Lỗi trước khi tải xong style/nguồn (sai key, mất mạng) ⇒ báo lỗi; lỗi lẻ một tile thì bỏ qua.
           const err = (e as { error?: { status?: number; url?: string } }).error;
-          const fatal = err?.status === 401 || err?.status === 403 || (err?.url ?? "").includes("goong_map_web.json");
+          const url = err?.url ?? "";
+          const fatal = err?.status === 401 || err?.status === 403 || url.includes("goong_map_web.json") || url === OPENFREEMAP_SOURCE;
           if (!loaded && fatal && !cancelled) setMapState("error");
         });
         mapRef.current = map;
@@ -305,7 +318,7 @@ export function StoreMap({ stores, total, mapKey, focusId, recLabel }: { stores:
           </span>
         </div>
       )}
-      {mapState !== "off" && (
+      {mapState !== "error" && (
         <ul aria-label="Chú thích bản đồ" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-800">
           <li className="flex items-center gap-1.5">
             <span aria-hidden="true" className="inline-block size-3.5 rounded-full border-[3px] border-brand-700 bg-white" />
@@ -323,30 +336,22 @@ export function StoreMap({ stores, total, mapKey, focusId, recLabel }: { stores:
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
         <div className="relative min-w-0 lg:sticky lg:top-20">
-          {mapState === "off" ? (
-            <p className="rounded-2xl border border-dashed border-green-300 bg-white p-4 text-gray-800">
-              <span aria-hidden="true">🗺️</span> Bản đồ đang tạm tắt. Bạn vẫn tìm và xem quán ở danh sách bên dưới.
-            </p>
-          ) : (
-            <>
-              <a href="#danh-sach-quan" className="skip-inline">
-                Bỏ qua bản đồ, tới danh sách quán
-              </a>
-              <div className="relative" onKeyDown={onMapKeyDown}>
-                <div ref={box} className="store-map h-[55dvh] min-h-72 w-full overflow-hidden rounded-2xl border border-green-100 bg-brand-50 lg:h-[calc(100dvh-7rem)]" />
-                {mapState === "loading" && (
-                  <p role="status" className="pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-full bg-white px-3 py-1 text-sm font-medium text-gray-800 shadow">
-                    Đang tải bản đồ…
-                  </p>
-                )}
-                {mapState === "error" && (
-                  <div role="alert" className="absolute inset-0 grid place-items-center rounded-2xl bg-white/95 p-6 text-center text-gray-900">
-                    Không tải được bản đồ lúc này. Danh sách quán bên dưới vẫn dùng bình thường.
-                  </div>
-                )}
+          <a href="#danh-sach-quan" className="skip-inline">
+            Bỏ qua bản đồ, tới danh sách quán
+          </a>
+          <div className="relative" onKeyDown={onMapKeyDown}>
+            <div ref={box} className="store-map h-[55dvh] min-h-72 w-full overflow-hidden rounded-2xl border border-green-100 bg-brand-50 lg:h-[calc(100dvh-7rem)]" />
+            {mapState === "loading" && (
+              <p role="status" className="pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-full bg-white px-3 py-1 text-sm font-medium text-gray-800 shadow">
+                Đang tải bản đồ…
+              </p>
+            )}
+            {mapState === "error" && (
+              <div role="alert" className="absolute inset-0 grid place-items-center rounded-2xl bg-white/95 p-6 text-center text-gray-900">
+                Không tải được bản đồ lúc này. Danh sách quán bên dưới vẫn dùng bình thường.
               </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
 
         <section id="danh-sach-quan" tabIndex={-1} aria-labelledby="ds-quan" className="mt-5 min-w-0 lg:mt-0">

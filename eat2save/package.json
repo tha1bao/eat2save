@@ -25,6 +25,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@vitejs/plugin-rsc": "^0.5.39",
     "drizzle-kit": "^0.31.11",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
@@ -46,7 +47,9 @@
     "cf-typegen": "wrangler types",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:seed": "tsx scripts/seed.ts && wrangler d1 execute DB --local --file=.wrangler/seed.sql",
-    "sepay:mock": "tsx scripts/sepay-mock.ts"
+    "db:seed": "tsx scripts/seed.ts && wrangler d1 execute DB --local --file=.wrangler/seed.sql && wrangler r2 bulk put eat2save-images --local --ct image/webp --filename=.wrangler/seed-r2.json",
+    "sepay:mock": "tsx scripts/sepay-mock.ts",
+    "demo:images": "tsx scripts/demo/render-images.ts",
+    "demo:remote": "tsx scripts/demo-remote.ts"
   }
 }

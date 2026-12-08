@@ -9,6 +9,8 @@
     "test": "npm --prefix eat2save run test",
     "db:migrate:local": "npm --prefix eat2save run db:migrate:local",
     "db:seed": "npm --prefix eat2save run db:seed",
-    "sepay:mock": "npm --prefix eat2save run sepay:mock --"
+    "sepay:mock": "npm --prefix eat2save run sepay:mock --",
+    "demo:images": "npm --prefix eat2save run demo:images --",
+    "demo:remote": "npm --prefix eat2save run demo:remote --"
   }
 }

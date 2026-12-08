@@ -23,7 +23,7 @@ export default async function MapPage({ searchParams }: { searchParams: SP }) {
   const filter = parsed.success ? parsed.data : {};
   const actor = await pageActor().catch(() => null);
   const { stores, total, mode } = await listMapStores(getDb(), actor, { q: filter.q, type: filter.type, open: filter.open }, Date.now());
-  // Map Key của Goong là khóa công khai phía trình duyệt (giới hạn theo domain ở trang Goong). Thiếu ⇒ chỉ hiện danh sách.
+  // Map Key của Goong là khóa công khai phía trình duyệt (giới hạn theo domain ở trang Goong). Thiếu ⇒ bản đồ OpenFreeMap (BR-37).
   const mapKey = String(getEnv().GOONG_MAPTILES_KEY ?? "").trim() || null;
   const recLabel = mode === "personal" ? "Gợi ý cho bạn" : "Đang được đặt nhiều";
   const filtering = Boolean(filter.q || filter.type || filter.open);

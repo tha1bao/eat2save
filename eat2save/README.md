@@ -18,9 +18,25 @@ Tài khoản demo (mật khẩu):
 |---|---|---|
 | Admin | admin@eat2save.local | Admin@12345 |
 | Khách | khach@eat2save.local | Khach@12345 |
-| Chủ 2 quán (Tiệm bánh An An + Cà phê An An) | chuquan1@eat2save.local | Quan@12345 |
-| Chủ quán khác | chuquan2…5@eat2save.local | Quan@12345 |
-| Quán đang chờ duyệt | chuquan6@eat2save.local | Quan@12345 |
+| Chủ 2 quán (Lò bánh Mây + Trà sữa Mây Mơ) | chuquan1@eat2save.local | Quan@12345 |
+| Chủ 1 quán (Cơm tấm Cô Ba, Cơm gà Bà Năm, Bếp nhà Mộc Miên, …) | chuquan2…11@eat2save.local | Quan@12345 |
+| Quán đang chờ duyệt (Xôi – Bánh cuốn Liên Quan) | chuquan12@eat2save.local | Quan@12345 |
+
+## Dữ liệu demo Hòa Lạc
+
+`scripts/demo/hoalac.ts`: 13 quán quanh Hòa Lạc – Thạch Thất (12 quán đang bán + 1 quán chờ duyệt), 36 deal cho **hôm nay**
+(món lẻ + combo S/M/L, đúng luật giảm 20–40% và khung giờ lấy hàng). Ảnh món là SVG vẽ bằng code (`scripts/demo/dishes.ts`)
+xuất ra WebP trong `scripts/demo/images/`, không dùng ảnh ngoài.
+
+```bash
+npm run demo:images                     # vẽ lại 36 ảnh (thêm slug để vẽ vài ảnh, --sheet tờ.png để xem nhanh)
+npm run demo:remote                     # xem trước sẽ nạp gì lên trang thật (D1 + R2 thật)
+npm run demo:remote -- --yes            # nạp thật: chỉ THÊM (INSERT OR IGNORE), không xóa gì
+```
+
+- Deal chỉ có hạn trong ngày ⇒ muốn trang thật luôn có deal thì chạy lại `demo:remote -- --yes` mỗi ngày.
+- Trên trang thật, chủ quán demo dùng email `…@demo.eat2save.invalid`, không có mật khẩu ⇒ không đăng nhập được.
+- Quán demo hiện công khai trên trang thật. Đặt đơn ở quán demo sẽ ra mã VietQR thật của tài khoản nhận tiền ⇒ chỉ thử tới bước thanh toán, đừng chuyển khoản.
 
 ## Thử luồng thanh toán
 

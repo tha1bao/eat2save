@@ -1,6 +1,6 @@
 # Eat2Save – SPEC (đặc tả nghiệp vụ MVP)
 
-> **v1.3 – 08/12/2026.** Nguồn: quyết định CP3/CP4 của nhóm GR1 – EXE101; v0.2 thêm mục 17 (checklist 20 việc trước launch); v1.0 chốt toàn bộ mục `[MỞ]` qua phỏng vấn (xem mục 18); v1.1 thêm bản đồ, tìm quán và gợi ý theo hành vi (mục 19, BR-36 → BR-40); v1.2 chỉ mở đăng nhập bằng email khi gửi được thư, chưa có thì chỉ đăng nhập Google (BR-41); v1.3 bỏ thư chờ gửi đã quá hạn thay vì gửi dồn khi mới có domain gửi thư (BR-42).
+> **v1.4 – 08/12/2026.** Nguồn: quyết định CP3/CP4 của nhóm GR1 – EXE101; v0.2 thêm mục 17 (checklist 20 việc trước launch); v1.0 chốt toàn bộ mục `[MỞ]` qua phỏng vấn (xem mục 18); v1.1 thêm bản đồ, tìm quán và gợi ý theo hành vi (mục 19, BR-36 → BR-40); v1.2 chỉ mở đăng nhập bằng email khi gửi được thư, chưa có thì chỉ đăng nhập Google (BR-41); v1.3 bỏ thư chờ gửi đã quá hạn thay vì gửi dồn khi mới có domain gửi thư (BR-42). v1.4 chưa có Map Key Goong thì bản đồ dùng OpenFreeMap thay vì tắt (BR-37, mục 18 câu 19).
 > Mỗi luật nghiệp vụ có mã `BR-xx`, mỗi yêu cầu trước launch có mã `L-xx` (xem `LAUNCH_CHECKLIST.md`). **Mỗi BR phải có ít nhất 1 test** mang đúng mã đó trong tên test.
 > Không còn mục `[MỞ]`. Mọi thay đổi nghiệp vụ sau v1.0 phải ghi vào mục 18 và tăng phiên bản.
 > Các con số đánh dấu ⚙️ là **cấu hình admin sửa được trên giao diện** (trang "Cấu hình phí"); giá trị ghi trong SPEC là mặc định. Khi giá trị ảnh hưởng đến tiền/điểm của một đơn, đơn lưu lại giá trị tại thời điểm đặt.
@@ -177,7 +177,7 @@ Các câu hỏi mở của v0.2 và những chỗ mơ hồ/mâu thuẫn phát hi
 | 16 | Trừ lại điểm khi hoàn tiền | Số dư không âm, chỉ trừ tối đa bằng số dư | BR-29 |
 | 17 | Voucher dùng chung với điểm? Voucher khi đơn `expired`? | Voucher đơn đầu tự áp, dùng chung được với điểm; đơn `expired`/hủy/hoàn trả lại voucher và điểm | BR-26, BR-13 |
 | 18 | Một chủ quán có nhiều quán? | Có – một tài khoản merchant sở hữu nhiều quán, mỗi quán duyệt riêng; BR-01 giữ nguyên (chủ quán mua hàng bằng tài khoản khách riêng) | BR-02, BR-05 |
-| 19 | (v1.1) Bản đồ dùng nguồn nào? | **Goong Maps**, vẽ bằng MapLibre GL. Map Key là key công khai phía trình duyệt: đặt trong secret `GOONG_MAPTILES_KEY` (không commit), giới hạn theo domain trong trang quản trị Goong | BR-37, mục 16 |
+| 19 | (v1.1) Bản đồ dùng nguồn nào? | **Goong Maps**, vẽ bằng MapLibre GL. Map Key là key công khai phía trình duyệt: đặt trong secret `GOONG_MAPTILES_KEY` (không commit), giới hạn theo domain trong trang quản trị Goong. (v1.4) Chưa có Map Key ⇒ dùng **OpenFreeMap** (dữ liệu OpenStreetMap, miễn phí, không cần key), nhãn địa danh ưu tiên tên tiếng Việt | BR-37, mục 16 |
 | 20 | (v1.1) Gợi ý dựa trên dữ liệu nào? | Chỉ khách đã đăng nhập: lượt xem deal/quán + đơn đã mua + đánh giá; lưu 90 ngày; mặc định bật, khách tắt và xóa lịch sử được; người chưa đăng nhập chỉ thấy gợi ý chung | BR-38, BR-39 |
 | 21 | (v1.1) Gợi ý hiện ở đâu? | Trang chủ ("Gợi ý cho bạn"), trang deal ("Có thể bạn thích"), bản đồ (tô nổi quán gợi ý) | BR-39, BR-40 |
 | 22 | (v1.1) Gợi ý có phải "AI dự báo" (mục 15)? | Không – chấm điểm theo luật cố định, giải thích được (mỗi gợi ý có lý do). AI dự báo vẫn ngoài phạm vi | BR-39 |
@@ -194,7 +194,8 @@ Các câu hỏi mở của v0.2 và những chỗ mơ hồ/mâu thuẫn phát hi
   - Tìm deal (trang chủ): khớp tên deal, tên quán và món trong combo; giữ thứ tự theo giờ lấy.
 - **BR-37** Bản đồ quán:
   - Hiện mọi quán `active` tại tọa độ quán đã khai, kèm số deal đang nhận đơn (BR-09) và giá thấp nhất; lọc được theo loại quán và "chỉ quán đang có deal".
-  - Luôn có **danh sách quán** đi kèm bản đồ (dùng được bằng bàn phím và trình đọc màn hình – L-20); thiếu Map Key hoặc bản đồ lỗi thì danh sách vẫn dùng được.
+  - Nguồn bản đồ: Goong khi có Map Key; chưa có Map Key thì OpenFreeMap (OpenStreetMap, không cần key), nhãn địa danh ưu tiên tên tiếng Việt (`name:vi`, rồi tên địa phương, rồi tên tiếng Anh).
+  - Luôn có **danh sách quán** đi kèm bản đồ (dùng được bằng bàn phím và trình đọc màn hình – L-20); bản đồ lỗi thì danh sách vẫn dùng được.
   - Vị trí của khách (nút "Vị trí của tôi") chỉ xử lý trong trình duyệt để tính khoảng cách, **không gửi lên server, không lưu**.
 - **BR-38** Lịch sử xem (dữ liệu cho gợi ý):
   - Chỉ ghi cho tài khoản `customer` đã đăng nhập và **đang bật** "Gợi ý theo sở thích" (mặc định bật). Chỉ ghi 2 loại: xem chi tiết deal, xem trang quán (kèm thời điểm). Không ghi vị trí, không ghi từ khóa tìm kiếm.

@@ -14,5 +14,5 @@ SEPAY_ACCOUNT_NAME=EAT2SAVE DEMO
 ADMIN_EMAILS=admin@eat2save.local
 SENTRY_DSN=
 # Map Key của Goong (account.goong.io → Keys). Khóa này lộ ra trình duyệt: giới hạn theo domain trong trang Goong.
-# Để trống thì trang /ban-do chỉ hiện danh sách quán.
+# Để trống thì trang /ban-do vẽ bản đồ bằng OpenFreeMap (dữ liệu OpenStreetMap, không cần key).
 GOONG_MAPTILES_KEY=

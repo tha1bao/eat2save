@@ -44,7 +44,7 @@ describe("Header bảo mật", () => {
     const csp = buildCsp("abc123", true);
     expect(csp).toContain("script-src 'self' 'nonce-abc123'");
     expect(csp).toContain("https://qr.sepay.vn");
-    expect(csp).toContain("connect-src 'self' https://*.goong.io"); // BR-37: bản đồ Goong
+    expect(csp).toContain("connect-src 'self' https://*.goong.io https://tiles.openfreemap.org"); // BR-37: bản đồ Goong / OpenFreeMap
     expect(csp).toContain("worker-src 'self' blob:"); // MapLibre chạy worker từ blob:
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");

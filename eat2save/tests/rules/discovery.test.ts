@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { distanceKm, formatDistance } from "../../src/lib/rules/geo";
+import { LOCAL_NAME, OPENFREEMAP_STYLE, mapSource, preferLocalNames } from "../../src/lib/rules/map";
 import {
   buildProfile,
   decay,
@@ -86,6 +87,27 @@ describe("Khoảng cách", () => {
     expect(formatDistance(0.347)).toBe("350 m");
     expect(formatDistance(0.001)).toBe("10 m");
     expect(formatDistance(1.25)).toBe("1,3 km");
+  });
+});
+
+describe("Nguồn bản đồ – BR-37", () => {
+  it("BR-37 có Map Key Goong thì vẽ bằng Goong, chưa có key thì dùng OpenFreeMap", () => {
+    const goong = mapSource("  abc 123  ");
+    expect(goong).toEqual({ provider: "goong", key: "abc 123", styleUrl: "https://tiles.goong.io/assets/goong_map_web.json?api_key=abc%20123" });
+    for (const empty of [null, undefined, "", "   "]) expect(mapSource(empty)).toEqual({ provider: "openfreemap", styleUrl: OPENFREEMAP_STYLE });
+  });
+
+  it("BR-37 nhãn bản đồ OpenFreeMap ưu tiên tên tiếng Việt, giữ nguyên nhãn số hiệu đường", () => {
+    const enFirst = ["coalesce", ["get", "name_en"], ["get", "name"]];
+    const ref = ["to-string", ["get", "ref"]];
+    const place = { id: "place", layout: { "text-field": enFirst, "text-size": 12 } };
+    const style = { version: 8, layers: [place, { id: "road-shield", layout: { "text-field": ref } }, { id: "water" }] };
+    const out = preferLocalNames(style);
+    expect(out.layers[0]!.layout).toEqual({ "text-field": LOCAL_NAME, "text-size": 12 });
+    expect(out.layers[1]!.layout).toEqual({ "text-field": ref });
+    expect(out.layers[2]).toEqual({ id: "water" });
+    expect(out.version).toBe(8);
+    expect(place.layout["text-field"]).toBe(enFirst); // không sửa style gốc
   });
 });
 

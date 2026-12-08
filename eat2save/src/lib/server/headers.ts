@@ -19,8 +19,9 @@ export function buildCsp(nonce: string, https: boolean): string {
     // qr.sepay.vn: ảnh mã VietQR ở trang thanh toán (src/lib/rules/webhook.ts → vietQrUrl).
     "img-src 'self' data: blob: https://qr.sepay.vn",
     "font-src 'self' data:",
-    // *.goong.io: style, tile, sprite, font của bản đồ Goong (trang /ban-do, thư viện MapLibre tải bằng fetch).
-    "connect-src 'self' https://*.goong.io",
+    // Bản đồ trang /ban-do (MapLibre tải style, tile, sprite, font bằng fetch): *.goong.io khi có Map Key Goong,
+    // tiles.openfreemap.org khi chưa có (BR-37).
+    "connect-src 'self' https://*.goong.io https://tiles.openfreemap.org",
     "media-src 'self' blob:",
     "worker-src 'self' blob:",
     "frame-src 'none'",
