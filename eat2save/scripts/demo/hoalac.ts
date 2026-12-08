@@ -30,6 +30,7 @@ export type DemoStore = {
   name: string;
   type: "bakery" | "cafe" | "rice";
   address: string;
+  /** Toạ độ lấy từ Google Maps theo địa danh trong `address` (chợ, ký túc xá, nhà văn hóa thôn…). */
   lat: number;
   lng: number;
   desc: string;
@@ -59,9 +60,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "coba",
     name: "Cơm tấm Cô Ba Sài Gòn",
     type: "rice",
-    address: "Thôn 3, Thạch Hòa (cách cổng ĐH FPT 300 m)",
-    lat: 21.0124,
-    lng: 105.5241,
+    address: "Thôn 3 Thạch Hòa, gần ĐH FPT",
+    lat: 21.0105,
+    lng: 105.5184,
     desc: "Cơm tấm sườn nướng than hoa, bì, chả trứng kiểu Sài Gòn. Sườn ướp từ sáng, nướng tại quán; nước mắm pha ngọt nhẹ.",
     deals: [
       { slug: "com-tam-suon", kind: "item", title: "Cơm tấm sườn nướng", price: 30_000, original: 42_000, qty: 8, startIn: -30, hours: 2.5, note: "Nước mắm có tỏi, ớt" },
@@ -80,9 +81,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "banam",
     name: "Cơm gà Hội An Bà Năm",
     type: "rice",
-    address: "Đường 21 (QL21A), Tân Xã",
-    lat: 21.0221,
-    lng: 105.5172,
+    address: "Quốc lộ 21A, cạnh cây xăng Hòa Lạc",
+    lat: 21.024447,
+    lng: 105.520447,
     desc: "Cơm nấu nước luộc gà và nghệ, gà ta xé phay trộn rau răm, hành tây. Gà luộc da vàng giòn, chấm muối tiêu chanh.",
     deals: [
       { slug: "com-ga-xe", kind: "item", title: "Cơm gà xé phay", price: 28_000, original: 40_000, qty: 10, startIn: 0, hours: 3 },
@@ -98,9 +99,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "mien",
     name: "Bếp nhà Mộc Miên",
     type: "rice",
-    address: "Thôn Bình Sơn, Thạch Hòa",
-    lat: 21.0158,
-    lng: 105.5212,
+    address: "Gần nhà văn hóa thôn Linh Sơn",
+    lat: 21.035356,
+    lng: 105.521952,
     desc: "Cơm nhà nấu trong ngày: thịt kho tàu, cá kho tộ, canh cua mồng tơi – vị cơm mẹ nấu cho sinh viên xa nhà.",
     deals: [
       {
@@ -119,9 +120,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "nhien",
     name: "Cơm chay An Nhiên",
     type: "rice",
-    address: "Cổng Khu CNC Hòa Lạc, Thạch Hòa",
-    lat: 21.0072,
-    lng: 105.5322,
+    address: "Khu Công nghệ cao Hòa Lạc, gần ĐH FPT",
+    lat: 21.008656,
+    lng: 105.530633,
     desc: "Cơm chay thanh đạm, không hành tỏi, nấu từ rau củ, nấm và đậu. Có gạo lứt cho người ăn kiêng.",
     deals: [
       { slug: "chay-thap-cam", kind: "item", title: "Cơm chay thập cẩm", price: 28_000, original: 40_000, qty: 9, startIn: 20, hours: 3, note: "Có đậu nành, mè" },
@@ -138,8 +139,8 @@ export const HOA_LAC: DemoStore[] = [
     name: "Bún chả – Cơm phở Hà Thành",
     type: "rice",
     address: "Chợ Hòa Lạc, ki-ốt 12",
-    lat: 21.0186,
-    lng: 105.5302,
+    lat: 21.027093,
+    lng: 105.518745,
     desc: "Bún chả nướng than hoa, phở bò, cơm rang – món Hà Nội bình dân, nấu nước dùng từ xương ống.",
     deals: [
       { slug: "bun-cha", kind: "item", title: "Bún chả Hà Nội", price: 30_000, original: 45_000, qty: 8, startIn: -45, hours: 2, note: "Nước chấm có tỏi, ớt" },
@@ -152,9 +153,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "dong",
     name: "Cơm niêu Đồng Quê",
     type: "rice",
-    address: "Đại lộ Thăng Long (km 28), Thạch Hòa",
-    lat: 21.016,
-    lng: 105.535,
+    address: "Quốc lộ 21A, cạnh trạm xăng Thạch Hòa, gần nút giao Đại lộ Thăng Long",
+    lat: 20.9858,
+    lng: 105.526463,
     desc: "Cơm niêu đập cháy giòn, cá kho tộ, gà ủ muối hoa tiêu – món quê nấu bằng niêu đất.",
     deals: [
       {
@@ -173,9 +174,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "hoa",
     name: "Tiệm bánh mì Hòa Lạc",
     type: "bakery",
-    address: "Dãy trọ thôn 3, Thạch Hòa",
-    lat: 21.0133,
-    lng: 105.5236,
+    address: "Dãy trọ thôn 3 Thạch Hòa, gần nhà văn hóa thôn",
+    lat: 21.009218,
+    lng: 105.517564,
     desc: "Bánh mì Việt nướng lò củi, vỏ giòn ruột xốp: pate gan nhà làm, thịt nguội, xíu mại; bánh mì que Hải Phòng.",
     deals: [
       { slug: "banh-mi-pate", kind: "item", title: "Bánh mì pate thịt nguội", price: 15_000, original: 22_000, qty: 12, startIn: 0, hours: 4, note: "Có gluten, trứng (bơ trứng)" },
@@ -188,9 +189,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "may",
     name: "Lò bánh Mây",
     type: "bakery",
-    address: "Khu CNC Hòa Lạc, Thạch Hòa",
-    lat: 21.0058,
-    lng: 105.5347,
+    address: "Khu Công nghệ cao Hòa Lạc",
+    lat: 21.007518,
+    lng: 105.541576,
     desc: "Bánh Âu nướng mỗi ngày: croissant bơ Pháp, bánh mì hoa cúc, tart trứng, su kem. Cuối ngày gom vào túi bánh giá tốt.",
     deals: [
       { slug: "croissant", kind: "item", title: "Croissant bơ Pháp", price: 18_000, original: 28_000, qty: 10, startIn: 15, hours: 4, note: "Có bơ, sữa, gluten" },
@@ -209,9 +210,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "tho",
     name: "Bánh ngọt Tuổi Thơ",
     type: "bakery",
-    address: "Chợ Hòa Lạc, dãy hàng khô",
-    lat: 21.0179,
-    lng: 105.5311,
+    address: "Chợ Hòa Lạc, dãy hàng khô phía ngã ba Sơn Tây",
+    lat: 21.027905,
+    lng: 105.518548,
     desc: "Bông lan trứng muối, bánh flan, bánh bò nướng lá dứa – vị bánh tuổi thơ, làm tay mỗi sáng.",
     deals: [
       { slug: "bong-lan-trung-muoi", kind: "item", title: "Bông lan trứng muối (hộp 4 miếng)", price: 39_000, original: 55_000, qty: 6, startIn: 60, hours: 4, note: "Có trứng, sữa, gluten" },
@@ -224,10 +225,10 @@ export const HOA_LAC: DemoStore[] = [
     owner: "thong",
     name: "Cà phê Đồi Thông",
     type: "cafe",
-    address: "Đồi thông Tân Xã, cạnh đường 21",
-    lat: 21.0248,
-    lng: 105.5139,
-    desc: "Cà phê muối, bạc xỉu, cà phê cốt dừa và bánh ngọt nhà làm. Ngồi ngắm đồi thông, cuối ngày bán đồ uống pha sẵn giá tốt.",
+    address: "Gần bưu điện Tân Xã",
+    lat: 21.021841,
+    lng: 105.550444,
+    desc: "Cà phê muối, bạc xỉu, cà phê cốt dừa và bánh ngọt nhà làm. Quán vườn nhiều cây thông, cuối ngày bán đồ uống pha sẵn giá tốt.",
     deals: [
       { slug: "ca-phe-muoi", kind: "item", title: "Cà phê muối size L", price: 18_000, original: 25_000, qty: 12, startIn: -30, hours: 5, note: "Có sữa" },
       { slug: "bac-xiu-tiramisu", kind: "combo", size: "M", title: "Combo M bạc xỉu + tiramisu", original: 52_000, qty: 4, startIn: 30, hours: 4, items: [["Bạc xỉu", 1], ["Bánh tiramisu", 1]], note: "Có sữa, trứng, cà phê" },
@@ -239,9 +240,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "may",
     name: "Trà sữa Mây Mơ",
     type: "cafe",
-    address: "Cổng ký túc xá ĐH FPT, Thạch Hòa",
-    lat: 21.0141,
-    lng: 105.5282,
+    address: "Cạnh ký túc xá ĐH FPT",
+    lat: 21.012899,
+    lng: 105.525563,
     desc: "Trà sữa trân châu đường đen nấu mỗi ngày, trà trái cây tươi. Cùng chủ với Lò bánh Mây.",
     deals: [
       { slug: "tra-sua-duong-den", kind: "item", title: "Trà sữa trân châu đường đen", price: 22_000, original: 32_000, qty: 15, startIn: 0, hours: 5, note: "Có sữa" },
@@ -254,9 +255,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "na",
     name: "Sinh tố & Chè Bé Na",
     type: "cafe",
-    address: "Khu dịch vụ ĐHQGHN cơ sở Hòa Lạc",
-    lat: 21.0012,
-    lng: 105.5188,
+    address: "Gần ĐHQGHN cơ sở Hòa Lạc",
+    lat: 20.990962,
+    lng: 105.517891,
     desc: "Sinh tố bơ sáp, hoa quả dầm sữa chua, chè thập cẩm – mát lạnh cho buổi chiều Hòa Lạc nắng gió.",
     deals: [
       { slug: "sinh-to-bo", kind: "item", title: "Sinh tố bơ sáp", price: 22_000, original: 30_000, qty: 8, startIn: 15, hours: 4, note: "Có sữa đặc" },
@@ -269,9 +270,9 @@ export const HOA_LAC: DemoStore[] = [
     owner: "moi",
     name: "Xôi – Bánh cuốn Liên Quan",
     type: "rice",
-    address: "Thị trấn Liên Quan",
-    lat: 21.0567,
-    lng: 105.5481,
+    address: "Cạnh chợ Săn, Liên Quan",
+    lat: 21.060667,
+    lng: 105.575908,
     desc: "Quán mới đăng ký, đang chờ admin duyệt (để thử luồng duyệt quán).",
     status: "pending",
     deals: [],

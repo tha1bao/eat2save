@@ -23,6 +23,11 @@ export function insert(table: string, row: Record<string, Value>, orIgnore = fal
   return `INSERT${orIgnore ? " OR IGNORE" : ""} INTO ${table} (${cols.join(", ")}) VALUES (${cols.map((c) => q(row[c]!)).join(", ")});`;
 }
 
+/** INSERT; trùng `id` thì chỉ cập nhật các cột `update` (phần còn lại – ví dụ trạng thái admin đã duyệt – giữ nguyên). */
+export function upsert(table: string, row: Record<string, Value>, update: string[]): string {
+  return insert(table, row).replace(/;$/, ` ON CONFLICT(id) DO UPDATE SET ${update.map((c) => `${c} = excluded.${c}`).join(", ")};`);
+}
+
 /** UUID cố định theo tên (dạng v5, qua được z.string().uuid()) ⇒ chạy lại không sinh bản trùng. */
 export function stableUuid(name: string): string {
   const h = createHash("sha1").update(`eat2save-demo:${name}`).digest();
@@ -88,7 +93,8 @@ export type BuildResult = { sql: string[]; images: Img[]; deals: number; skipped
 
 /**
  * Câu INSERT cho quán + deal + món trong combo. `ownerId(key)` trả về id chủ quán (local: tài khoản chuquanN, trang thật: tài khoản demo).
- * `orIgnore` = true cho trang thật: chạy lại trong ngày không trùng, sang ngày mới thì thêm bộ deal mới.
+ * `orIgnore` = true cho trang thật: chạy lại trong ngày không trùng, sang ngày mới thì thêm bộ deal mới;
+ * quán đã có thì cập nhật địa chỉ, tọa độ, mô tả theo dữ liệu trong hoalac.ts.
  */
 export function buildHoaLac(opts: { now: number; ownerId: (key: string) => string; orIgnore: boolean; stores?: DemoStore[] }): BuildResult {
   const { now, ownerId, orIgnore } = opts;
@@ -103,33 +109,28 @@ export function buildHoaLac(opts: { now: number; ownerId: (key: string) => strin
   (opts.stores ?? HOA_LAC).forEach((s, i) => {
     const storeId = stableUuid(`store:${s.slug}`);
     const cover = s.deals[0] ? addImg(imageFor("store", s.deals[0].slug)) : null;
-    out.sql.push(
-      insert(
-        "stores",
-        {
-          id: storeId,
-          owner_id: ownerId(s.owner),
-          name: s.name,
-          type: s.type,
-          address: `${s.address}, Thạch Thất, Hà Nội`,
-          lat: s.lat,
-          lng: s.lng,
-          // Số 012… 10 chữ số không còn được cấp (đầu 012 đã chuyển sang 07x/08x từ 2018) ⇒ không trúng máy người thật.
-          phone: `0123456${String(i + 1).padStart(3, "0")}`,
-          image_key: cover,
-          description: s.desc,
-          bank_name: "MB Bank",
-          bank_account: `99990000${String(i + 1).padStart(4, "0")}`,
-          bank_holder: ascii(s.name).toUpperCase(),
-          tax_type: "household",
-          status: s.status ?? "active",
-          cancel_count: 0,
-          created_at: now - 14 * DAY,
-          approved_at: s.status === "pending" ? null : now - 13 * DAY,
-        },
-        orIgnore,
-      ),
-    );
+    const row = {
+      id: storeId,
+      owner_id: ownerId(s.owner),
+      name: s.name,
+      type: s.type,
+      address: `${s.address}, Thạch Thất, Hà Nội`,
+      lat: s.lat,
+      lng: s.lng,
+      // Số 012… 10 chữ số không còn được cấp (đầu 012 đã chuyển sang 07x/08x từ 2018) ⇒ không trúng máy người thật.
+      phone: `0123456${String(i + 1).padStart(3, "0")}`,
+      image_key: cover,
+      description: s.desc,
+      bank_name: "MB Bank",
+      bank_account: `99990000${String(i + 1).padStart(4, "0")}`,
+      bank_holder: ascii(s.name).toUpperCase(),
+      tax_type: "household",
+      status: s.status ?? "active",
+      cancel_count: 0,
+      created_at: now - 14 * DAY,
+      approved_at: s.status === "pending" ? null : now - 13 * DAY,
+    };
+    out.sql.push(orIgnore ? upsert("stores", row, ["address", "lat", "lng", "description"]) : insert("stores", row));
 
     for (const d of s.deals) {
       const err = checkDeal(d, now);

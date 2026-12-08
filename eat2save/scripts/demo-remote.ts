@@ -1,6 +1,6 @@
-// Nạp bộ quán thử Hòa Lạc lên TRANG THẬT (D1 + R2 production). Chỉ THÊM, không xóa hay sửa dữ liệu có sẵn:
+// Nạp bộ quán thử Hòa Lạc lên TRANG THẬT (D1 + R2 production). Chỉ THÊM, không xóa gì:
 //   - 12 chủ quán demo: email @demo.eat2save.invalid, KHÔNG có mật khẩu ⇒ không ai đăng nhập được bằng các tài khoản này
-//   - 13 quán (1 quán chờ duyệt để thử luồng duyệt) + ảnh món lên R2
+//   - 13 quán (1 quán chờ duyệt để thử luồng duyệt) + ảnh món lên R2; quán demo đã có thì chỉ cập nhật địa chỉ, tọa độ, mô tả
 //   - deal cho HÔM NAY: ID theo ngày ⇒ chạy lại trong ngày không trùng; sang ngày mới chạy lại để có deal mới
 // Chạy: npm run demo:remote -- --yes   (không có --yes thì chỉ in ra sẽ làm gì)
 import { spawnSync } from "node:child_process";

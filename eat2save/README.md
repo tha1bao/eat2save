@@ -25,13 +25,14 @@ Tài khoản demo (mật khẩu):
 ## Dữ liệu demo Hòa Lạc
 
 `scripts/demo/hoalac.ts`: 13 quán quanh Hòa Lạc – Thạch Thất (12 quán đang bán + 1 quán chờ duyệt), 36 deal cho **hôm nay**
-(món lẻ + combo S/M/L, đúng luật giảm 20–40% và khung giờ lấy hàng). Ảnh món là SVG vẽ bằng code (`scripts/demo/dishes.ts`)
+(món lẻ + combo S/M/L, đúng luật giảm 20–40% và khung giờ lấy hàng). Tọa độ quán lấy từ Google Maps theo địa danh trong địa chỉ.
+Ảnh món là SVG vẽ bằng code (`scripts/demo/dishes.ts`)
 xuất ra WebP trong `scripts/demo/images/`, không dùng ảnh ngoài.
 
 ```bash
 npm run demo:images                     # vẽ lại 36 ảnh (thêm slug để vẽ vài ảnh, --sheet tờ.png để xem nhanh)
 npm run demo:remote                     # xem trước sẽ nạp gì lên trang thật (D1 + R2 thật)
-npm run demo:remote -- --yes            # nạp thật: chỉ THÊM (INSERT OR IGNORE), không xóa gì
+npm run demo:remote -- --yes            # nạp thật: chỉ thêm, không xóa gì; quán đã có thì cập nhật địa chỉ + tọa độ
 ```
 
 - Deal chỉ có hạn trong ngày ⇒ muốn trang thật luôn có deal thì chạy lại `demo:remote -- --yes` mỗi ngày.
