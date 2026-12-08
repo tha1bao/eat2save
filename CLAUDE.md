@@ -30,7 +30,7 @@ Kiến thức của bạn về vinext, D1, Email Sending có thể đã cũ: lu�
 ## Cấu trúc
 - `src/lib/rules/` luật thuần · `src/lib/data/` truy cập DB (lọc theo chủ sở hữu) · `src/lib/server/` env, auth, wrapper API
 - `src/db/schema.ts` schema Drizzle · `migrations/` SQL · `worker/index.ts` entry Workers (fetch + cron)
-- `app/` trang & API (khách: `/`, `/deal`, `/thanh-toan`, `/don-hang`, `/vi-diem`; quán: `/quan/*`; admin: `/admin/*`)
+- `app/` trang & API (khách: `/`, `/deal`, `/ban-do`, `/thanh-toan`, `/don-hang`, `/vi-diem`; quán: `/quan/*`; admin: `/admin/*`)
 - Local chưa có domain email ⇒ xem email tại `/dev/mailbox`
 - Sau khi chuyển/đổi tên thư mục mà `npm run dev` báo "file does not exist … optimize deps": xóa `eat2save/node_modules/.vite` rồi chạy lại
 
@@ -61,6 +61,7 @@ Kiến thức của bạn về vinext, D1, Email Sending có thể đã cũ: lu�
 - Better Auth trên Workers: tạo instance theo từng request (vì binding D1 chỉ có trong request).
 - IP người dùng lấy từ header `cf-connecting-ip`, không tin `x-forwarded-for`.
 - Webhook SePay phải trả 200 nhanh; gửi email bằng `ctx.waitUntil`.
+- Tài khoản nhận tiền (`SEPAY_BANK_CODE`, `SEPAY_BANK_ACCOUNT`, `SEPAY_ACCOUNT_NAME`) là secret (`wrangler secret put`), không ghi vào `wrangler.jsonc` vì repo có trên GitHub. Thiếu/sai ⇒ trang thanh toán ẩn QR. Cloudflare không cho secret trùng tên với biến thường đang deploy.
 - Redirect sau đăng nhập chỉ cho phép đường dẫn nội bộ bắt đầu bằng `/` (không phải `//`).
 
 ## Stop hook

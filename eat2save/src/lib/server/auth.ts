@@ -1,23 +1,25 @@
 // Better Auth – tạo instance theo từng request (binding D1 chỉ có trong request).
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { schema } from "../../db/client";
 import type { Actor } from "../data/common";
 import { resetPassword, verifyEmail } from "../email/templates";
+import { normalizeDisplayName } from "../rules/profile";
 import { generateReferralCode } from "../rules/referral";
 import { parseAdminEmails, resolveRole, type Role } from "../rules/roles";
-import { appUrl, getDb, getEnv, sendEmail } from "./context";
+import { appUrl, emailLoginEnabled, getDb, getEnv, googleLoginEnabled, sendEmail } from "./context";
 
 export function createAuth() {
   const env = getEnv();
   const db = getDb();
   const baseURL = String(env.BETTER_AUTH_URL || env.APP_URL);
   const secure = baseURL.startsWith("https://");
-  const google =
-    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-      ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
-      : undefined;
+  const emailLogin = emailLoginEnabled();
+  const google = googleLoginEnabled()
+    ? { google: { clientId: String(env.GOOGLE_CLIENT_ID), clientSecret: String(env.GOOGLE_CLIENT_SECRET) } }
+    : undefined;
 
   return betterAuth({
     appName: "Eat2Save",
@@ -29,16 +31,25 @@ export function createAuth() {
       schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification },
     }),
     emailAndPassword: {
-      enabled: true,
+      // BR-41: chưa gửi được thư (chưa có EMAIL_FROM_DOMAIN, không phải local) ⇒ tắt hẳn ở server
+      // đăng ký/đăng nhập bằng email (Better Auth trả 400) và quên mật khẩu (không có sendResetPassword
+      // ⇒ RESET_PASSWORD_DISABLED); chỉ còn Google. Cấu hình domain xong là tự mở lại.
+      enabled: emailLogin,
       requireEmailVerification: true,
       minPasswordLength: 8,
       maxPasswordLength: 128,
-      sendResetPassword: async ({ user, url }) => {
-        await sendEmail(db, resetPassword(user.email, url));
-      },
+      // Đổi mật khẩu qua link quên mật khẩu ⇒ đăng xuất mọi phiên cũ (phòng khi tài khoản đã bị lộ).
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: emailLogin
+        ? async ({ user, url }) => {
+            await sendEmail(db, resetPassword(user.email, url));
+          }
+        : undefined,
     },
     emailVerification: {
       sendOnSignUp: true,
+      // Đăng nhập khi chưa xác minh ⇒ gửi lại link (form đăng nhập báo "đã gửi lại email xác minh").
+      sendOnSignIn: true,
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }) => {
         await sendEmail(db, verifyEmail(user.email, url));
@@ -56,7 +67,11 @@ export function createAuth() {
     databaseHooks: {
       user: {
         create: {
-          before: async (user) => ({ data: { ...user, role: "customer", referralCode: generateReferralCode() } }),
+          before: async (user) => {
+            const name = normalizeDisplayName(user.name);
+            if (!name) throw new APIError("BAD_REQUEST", { message: "Vui lòng nhập họ tên" });
+            return { data: { ...user, name, role: "customer", referralCode: generateReferralCode() } };
+          },
         },
       },
     },
@@ -73,18 +88,20 @@ export function createAuth() {
 
 /** Người đang đăng nhập + vai trò đã chuẩn hóa theo BR-01 (kiểm ở server). */
 export async function getActor(headers: Headers): Promise<Actor | null> {
-  const auth = createAuth();
-  const session = await auth.api.getSession({ headers }).catch(() => null);
+  // Không bật cookie cache nên getSession luôn đọc user mới nhất từ D1 (gồm cả field role) –
+  // dùng luôn kết quả này, không SELECT user lần nữa.
+  const session = await createAuth()
+    .api.getSession({ headers })
+    .catch(() => null);
   if (!session) return null;
-  const db = getDb();
-  const row = await db.select().from(schema.user).where(eq(schema.user.id, session.user.id)).get();
-  if (!row) return null;
-  const role = resolveRole({ email: row.email, emailVerified: row.emailVerified, role: row.role as Role }, parseAdminEmails(getEnv().ADMIN_EMAILS));
-  if (role !== row.role) {
+  const u = session.user;
+  const current = (u.role ?? "customer") as Role;
+  const role = resolveRole({ email: u.email, emailVerified: u.emailVerified, role: current }, parseAdminEmails(getEnv().ADMIN_EMAILS));
+  if (role !== current) {
     // admin mất quyền (không còn trong ADMIN_EMAILS) trở về customer
-    await db.update(schema.user).set({ role }).where(eq(schema.user.id, row.id)).run();
+    await getDb().update(schema.user).set({ role }).where(eq(schema.user.id, u.id)).run();
   }
-  return { id: row.id, email: row.email, name: row.name, role, emailVerified: row.emailVerified };
+  return { id: u.id, email: u.email, name: u.name, role, emailVerified: u.emailVerified };
 }
 
 export { appUrl };

@@ -1,0 +1,1 @@
+CREATE INDEX `points_order_idx` ON `points_ledger` (`order_id`,`kind`);

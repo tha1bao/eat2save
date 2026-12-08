@@ -66,6 +66,24 @@ export function decideWebhook(
   return { action: "mark_paid", overpaid: payload.transferAmount - order.amountDue };
 }
 
+/** Tài khoản nhận tiền của E2S, hiện trên trang thanh toán (VietQR). */
+export type BankTransferInfo = { bank: string; account: string; holder: string };
+
+/**
+ * Đọc tài khoản nhận tiền từ env: SEPAY_BANK_CODE (short_name trong qr.sepay.vn/banks.json),
+ * SEPAY_BANK_ACCOUNT, SEPAY_ACCOUNT_NAME. Production đặt bằng `wrangler secret put` (không ghi vào git).
+ * Thiếu hoặc sai định dạng ⇒ null: trang thanh toán không hiện QR, tránh khách chuyển vào tài khoản sai.
+ */
+export function bankTransferInfo(env: { SEPAY_BANK_CODE?: unknown; SEPAY_BANK_ACCOUNT?: unknown; SEPAY_ACCOUNT_NAME?: unknown }): BankTransferInfo | null {
+  const bank = String(env.SEPAY_BANK_CODE ?? "").trim();
+  const account = String(env.SEPAY_BANK_ACCOUNT ?? "").trim();
+  const holder = String(env.SEPAY_ACCOUNT_NAME ?? "").trim();
+  if (!/^[A-Za-z0-9]{2,30}$/.test(bank)) return null;
+  if (!/^[A-Za-z0-9]{4,30}$/.test(account)) return null;
+  if (!holder || holder.length > 100) return null;
+  return { bank, account, holder };
+}
+
 /** URL ảnh VietQR của SePay. */
 export function vietQrUrl(opts: { bank: string; account: string; amount: number; code: string }): string {
   const q = new URLSearchParams({

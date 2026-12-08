@@ -15,7 +15,7 @@ export default async function RegisterStore() {
         <p className="mb-3 text-sm text-gray-800">
           Tài khoản này sẽ chuyển thành tài khoản chủ quán (không đặt đơn được nữa). Nếu đã từng đặt đơn, hãy{" "}
           <Link href="/dang-ky?quan=1" className="font-semibold text-brand-800 underline">
-            tạo tài khoản mới bằng email khác
+            đăng ký cửa hàng bằng một tài khoản khác
           </Link>
           .
         </p>

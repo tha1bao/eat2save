@@ -52,6 +52,16 @@ function pad(n: number) {
   return String(n).padStart(2, "0");
 }
 
+/**
+ * Mốc lọc nhanh "lấy được sau" ở trang chủ: các giờ tròn sắp tới trong ngày (giờ VN), bắt đầu từ giờ tròn kế tiếp,
+ * cách nhau `step` giờ, tối đa `count` mốc, muộn nhất 23:00 (deal chỉ trong ngày – BR-08).
+ */
+export function upcomingHourMarks(now: number, count = 3, step = 2): string[] {
+  const marks: string[] = [];
+  for (let h = Math.floor((now - vnDayStart(now)) / HOUR) + 1; h <= 23 && marks.length < count; h += step) marks.push(`${pad(h)}:00`);
+  return marks;
+}
+
 /** "17:30" theo giờ VN. */
 export function formatVnTime(ms: number): string {
   const d = new Date(ms + VN_OFFSET);

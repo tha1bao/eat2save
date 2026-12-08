@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { schema } from "../../src/db/client";
 import { AppError } from "../../src/lib/data/common";
-import { createDeal, listOpenDeals, reduceDealQty } from "../../src/lib/data/deals";
+import { closeDeal, createDeal, listOpenDeals, listStoreDealsToday, reduceDealQty } from "../../src/lib/data/deals";
 import {
   confirmPickup,
   createOrder,
@@ -263,6 +263,52 @@ describe("Đơn hàng – lớp dữ liệu", () => {
     expect(o2.voucherAmount).toBe(0);
   });
 
+  it("BR-26 đơn đầu đã thanh toán rồi bị hủy (chờ hoàn tiền) ⇒ đơn sau được voucher trở lại", async () => {
+    const db = setupDb();
+    const m = await makeUser(db, "merchant");
+    const s = await makeStore(db, m);
+    const d = await makeDeal(db, s.id);
+    const c = await makeUser(db);
+    const o1 = await createOrder(db, c, { dealId: d.id, qty: 1, usePoints: 0 }, at(12), S);
+    expect(o1.voucherAmount).toBe(5000);
+    await processSepayWebhook(db, { id: 31, transferType: "in", transferAmount: o1.amountDue, code: o1.paymentCode }, at(12, 1));
+    // Đang có đơn đã thanh toán ⇒ đơn sau không có voucher.
+    const o2 = await createOrder(db, c, { dealId: d.id, qty: 1, usePoints: 0 }, at(12, 2), S);
+    expect(o2.voucherAmount).toBe(0);
+    await customerCancelOrder(db, c, o1.id, bank, at(12, 5));
+    const o3 = await createOrder(db, c, { dealId: d.id, qty: 1, usePoints: 0 }, at(12, 6), S);
+    expect(o3.voucherAmount).toBe(5000);
+  });
+
+  it("BR-34 khách hủy đơn chuyển dư ⇒ chỉ hoàn số tiền phải trả, phần dư nằm ở danh sách xử lý tay", async () => {
+    const db = setupDb();
+    const m = await makeUser(db, "merchant");
+    const s = await makeStore(db, m);
+    const d = await makeDeal(db, s.id);
+    const c = await makeUser(db);
+    const o = await createOrder(db, c, { dealId: d.id, qty: 1, usePoints: 0 }, at(12), S);
+    await processSepayWebhook(db, { id: 41, transferType: "in", transferAmount: o.amountDue + 3000, code: o.paymentCode }, at(12, 1));
+    await customerCancelOrder(db, c, o.id, bank, at(13));
+    const refunds = await db.select().from(schema.refunds).all();
+    expect(refunds).toHaveLength(1);
+    expect(refunds[0]!.amount).toBe(o.amountDue);
+    const manual = await db.select().from(schema.manualTransactions).all();
+    expect(manual).toEqual([expect.objectContaining({ reason: "overpaid", amount: 3000 })]);
+  });
+
+  it("BR-34 quán hủy đơn chuyển dư ⇒ hoàn đúng số tiền phải trả (không hoàn trùng phần dư)", async () => {
+    const db = setupDb();
+    const m = await makeUser(db, "merchant");
+    const s = await makeStore(db, m);
+    const d = await makeDeal(db, s.id);
+    const c = await makeUser(db);
+    const o = await createOrder(db, c, { dealId: d.id, qty: 1, usePoints: 0 }, at(12), S);
+    await processSepayWebhook(db, { id: 42, transferType: "in", transferAmount: o.amountDue + 7000, code: o.paymentCode }, at(12, 1));
+    await merchantCancelOrder(db, m, o.id, at(13));
+    const refund = (await db.select().from(schema.refunds).get())!;
+    expect(refund).toMatchObject({ amount: o.amountDue, reason: "merchant_cancel" });
+  });
+
   it("BR-27 BR-28 hoàn tất đơn ⇒ cộng điểm và thưởng người giới thiệu một lần", async () => {
     const db = setupDb();
     const referrer = await makeUser(db);
@@ -323,14 +369,23 @@ describe("Đơn hàng – lớp dữ liệu", () => {
 });
 
 describe("Phân quyền – L-03 / L-04", () => {
-  it("L-03 quán A không đọc được quán/đơn của quán B; khách X không xem được đơn của khách Y", async () => {
+  it("L-03 quán A không đọc/sửa được quán, deal, đơn, doanh thu của quán B; khách X không xem được đơn của khách Y", async () => {
     const db = setupDb();
-    const { order, store, customer } = await paidOrder(db);
+    const { order, store, customer, deal } = await paidOrder(db);
     const otherMerchant = await makeUser(db, "merchant");
     await makeStore(db, otherMerchant);
     await expectError(getMyStore(db, otherMerchant, store.id), 404);
     await expectError(merchantRevenue(db, otherMerchant, store.id), 404);
     await expectError(merchantCancelOrder(db, otherMerchant, order.id, at(13)), 404);
+    await expectError(listStoreDealsToday(db, otherMerchant, store.id, at(13)), 404);
+    await expectError(reduceDealQty(db, otherMerchant, deal.id, 4), 404);
+    await expectError(closeDeal(db, otherMerchant, deal.id, at(13)), 404);
+    await expectError(
+      createDeal(db, otherMerchant, { storeId: store.id, kind: "item", title: "x", price: 10000, originalPrice: 14000, qtyTotal: 1, pickupStart: "17:00", pickupEnd: "19:00", allergyNote: "", items: [] }, at(12)),
+      404,
+    );
+    const untouched = (await db.select().from(schema.deals).where(eq(schema.deals.id, deal.id)).get())!;
+    expect(untouched).toMatchObject({ status: "open", qtyTotal: deal.qtyTotal });
     expect((await listMyStores(db, otherMerchant)).every((s) => s.ownerId === otherMerchant.id)).toBe(true);
     const otherCustomer = await makeUser(db);
     await expectError(getMyOrder(db, otherCustomer, order.id, at(13)), 404);
@@ -344,5 +399,21 @@ describe("Phân quyền – L-03 / L-04", () => {
     const s = await makeStore(db, m);
     await expectError(createDeal(db, c, { storeId: s.id, kind: "item", title: "x", price: 10000, originalPrice: 14000, qtyTotal: 1, pickupStart: "17:00", pickupEnd: "19:00", allergyNote: "", items: [] }, at(12)), 403);
     await expectError(adminCreatePayout(db, c, s.id, NOON, NOON + 8 * DAY, S), 403);
+  });
+});
+
+describe("Truy vấn có tham số – L-08", () => {
+  it("L-08 tìm kiếm với ' OR 1=1 --, ký tự đại diện LIKE hay lệnh SQL không trả thêm dữ liệu, bảng còn nguyên", async () => {
+    const db = setupDb();
+    const m = await makeUser(db, "merchant");
+    const s = await makeStore(db, m);
+    await makeDeal(db, s.id);
+    await makeDeal(db, s.id, { title: "Bánh mì thịt" });
+    expect(await listOpenDeals(db, {}, at(12))).toHaveLength(2);
+    expect(await listOpenDeals(db, { q: "Bánh mì" }, at(12))).toHaveLength(1);
+    for (const q of ["' OR 1=1 --", "' OR '1'='1", "%", "_", "\" OR \"\"=\"", "'; DROP TABLE deals; --"]) {
+      expect(await listOpenDeals(db, { q }, at(12))).toHaveLength(0);
+    }
+    expect(await listOpenDeals(db, {}, at(12))).toHaveLength(2);
   });
 });

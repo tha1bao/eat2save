@@ -3,6 +3,8 @@ import { env, waitUntil } from "cloudflare:workers";
 import { createDb, type Db } from "../../db/client";
 import { deliverEmail, enqueueEmail, type EmailMessage, type Mailer } from "../data/outbox";
 import { logSafe } from "../log";
+import { emailPasswordEnabled } from "../rules/signin";
+import { isLocalHost } from "./headers";
 
 export function getEnv(): Env {
   return env as Env;
@@ -19,6 +21,17 @@ export function appUrl(path = "/"): string {
 
 export function emailFromDomain(): string {
   return String(getEnv().EMAIL_FROM_DOMAIN ?? "").trim();
+}
+
+/** BR-41: mở đăng ký/đăng nhập/quên mật khẩu bằng email chưa (chỉ khi gửi được thư, hoặc chạy local). */
+export function emailLoginEnabled(): boolean {
+  return emailPasswordEnabled({ emailFromDomain: emailFromDomain(), appUrl: String(getEnv().APP_URL ?? "") });
+}
+
+/** Đã cấu hình đăng nhập Google (GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET) chưa. */
+export function googleLoginEnabled(): boolean {
+  const e = getEnv();
+  return Boolean(e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET);
 }
 
 export function getMailer(): Mailer {
@@ -41,7 +54,11 @@ export async function sendEmail(db: Db, msg: EmailMessage): Promise<void> {
   }
 }
 
-/** Hộp thư local chỉ bật khi chạy localhost và chưa có domain gửi thư. */
-export function devMailboxEnabled(): boolean {
-  return !emailFromDomain() && String(getEnv().APP_URL).startsWith("http://localhost");
+/**
+ * Hộp thư local chỉ bật khi chạy localhost và chưa có domain gửi thư. Kiểm cả host của request:
+ * lỡ deploy với APP_URL mặc định (localhost) thì trang này vẫn không mở được từ Internet
+ * (nó hiện cả link đặt lại mật khẩu của mọi người).
+ */
+export function devMailboxEnabled(requestHost: string | null): boolean {
+  return !emailFromDomain() && String(getEnv().APP_URL).startsWith("http://localhost") && isLocalHost(requestHost);
 }

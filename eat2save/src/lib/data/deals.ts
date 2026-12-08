@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { schema, type Db } from "../../db/client";
 import { checkComboItems, checkPickupWindow, checkReduceQty, orderCutoff } from "../rules/deal";
 import { checkDiscount, COMBO_PRICES } from "../rules/pricing";
+import { filterByQuery } from "../rules/search";
 import { DAY, vnDayStart, vnTimeOnDay, formatVnTime } from "../rules/time";
 import type { DealInput } from "../schemas";
 import { badRequest, changes, conflict, newId, notFound, type Actor } from "./common";
@@ -167,7 +168,12 @@ export type PublicDeal = {
 
 export type DealFilter = { type?: "bakery" | "cafe" | "rice"; size?: "S" | "M" | "L"; from?: string; q?: string; storeId?: string };
 
-/** Deal đang nhận đơn ở các quán active (BR-05, BR-09). */
+/** Số deal tối đa trả về một lần (trang chủ, bản đồ, gợi ý). */
+const OPEN_DEALS_LIMIT = 100;
+/** Số deal đọc từ D1 trước khi lọc theo từ khóa ở server (BR-36). */
+const OPEN_DEALS_SCAN = 300;
+
+/** Deal đang nhận đơn ở các quán active (BR-05, BR-09); từ khóa lọc không dấu theo BR-36. */
 export async function listOpenDeals(db: Db, filter: DealFilter, now: number): Promise<PublicDeal[]> {
   const conds = [
     eq(schema.deals.status, "open"),
@@ -179,34 +185,41 @@ export async function listOpenDeals(db: Db, filter: DealFilter, now: number): Pr
   if (filter.size) conds.push(eq(schema.deals.size, filter.size));
   if (filter.storeId) conds.push(eq(schema.deals.storeId, filter.storeId));
   if (filter.from) conds.push(gte(schema.deals.pickupEnd, vnTimeOnDay(now, filter.from)));
-  if (filter.q) {
-    const like = `%${filter.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
-    conds.push(sql`(${schema.deals.title} LIKE ${like} ESCAPE '\\' OR ${schema.stores.name} LIKE ${like} ESCAPE '\\')`);
-  }
-  const rows = await db
-    .select({
-      deal: schema.deals,
-      store: {
-        id: schema.stores.id,
-        name: schema.stores.name,
-        type: schema.stores.type,
-        address: schema.stores.address,
-        lat: schema.stores.lat,
-        lng: schema.stores.lng,
-        imageKey: schema.stores.imageKey,
-      },
-    })
-    .from(schema.deals)
-    .innerJoin(schema.stores, eq(schema.stores.id, schema.deals.storeId))
-    .where(and(...conds))
-    .orderBy(asc(schema.deals.pickupStart))
-    .limit(100)
-    .all();
-  const ids = rows.map((r) => r.deal.id);
-  const items = ids.length
-    ? await db.select().from(schema.dealItems).where(inArray(schema.dealItems.dealId, ids)).orderBy(asc(schema.dealItems.position)).all()
-    : [];
-  return rows.map((r) => ({ ...r, items: items.filter((i) => i.dealId === r.deal.id) }));
+  const where = and(...conds);
+  const [rows, items] = await Promise.all([
+    db
+      .select({
+        deal: schema.deals,
+        store: {
+          id: schema.stores.id,
+          name: schema.stores.name,
+          type: schema.stores.type,
+          address: schema.stores.address,
+          lat: schema.stores.lat,
+          lng: schema.stores.lng,
+          imageKey: schema.stores.imageKey,
+        },
+      })
+      .from(schema.deals)
+      .innerJoin(schema.stores, eq(schema.stores.id, schema.deals.storeId))
+      .where(where)
+      .orderBy(asc(schema.deals.pickupStart))
+      .limit(filter.q ? OPEN_DEALS_SCAN : OPEN_DEALS_LIMIT)
+      .all(),
+    // Món của đúng các deal trên, lấy bằng JOIN cùng điều kiện (D1 giới hạn 100 tham số/truy vấn nên không dùng IN (...ids)).
+    db
+      .select({ item: schema.dealItems })
+      .from(schema.dealItems)
+      .innerJoin(schema.deals, eq(schema.deals.id, schema.dealItems.dealId))
+      .innerJoin(schema.stores, eq(schema.stores.id, schema.deals.storeId))
+      .where(where)
+      .orderBy(asc(schema.dealItems.position))
+      .all(),
+  ]);
+  const byDeal = new Map<string, DealItem[]>();
+  for (const { item } of items) byDeal.set(item.dealId, [...(byDeal.get(item.dealId) ?? []), item]);
+  const deals = rows.map((r) => ({ ...r, items: byDeal.get(r.deal.id) ?? [] }));
+  return filterByQuery(deals, filter.q, (d) => [d.deal.title, d.store.name, ...d.items.map((i) => i.name)]).slice(0, OPEN_DEALS_LIMIT);
 }
 
 /** Chi tiết deal công khai (kể cả đã hết suất, để hiển thị trạng thái). */

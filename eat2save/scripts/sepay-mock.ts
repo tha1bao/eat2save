@@ -1,5 +1,8 @@
-// Giả lập SePay gọi webhook khi chạy local: npm run sepay:mock E2SXXXXXXXX [số tiền]
-// Số tiền mặc định lấy từ DB local (amount_due của đơn).
+// Giả lập SePay gọi webhook (không cần tài khoản SePay):
+//   npm run sepay:mock E2SXXXXXXXX [số tiền]          → bản local (dev server phải đang chạy)
+//   npm run sepay:mock E2SXXXXXXXX [số tiền] online   → bản online (APP_URL trong wrangler.jsonc)
+// Số tiền mặc định lấy từ D1 (amount_due của đơn). Bản online cần API key đã đặt bằng
+// `wrangler secret put SEPAY_WEBHOOK_API_KEY`, truyền qua biến môi trường SEPAY_WEBHOOK_API_KEY.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -9,28 +12,60 @@ function devVar(name: string): string {
   return line ? line.slice(name.length + 1).trim() : "";
 }
 
-async function main() {
-  const code = (process.argv[2] ?? "").toUpperCase();
-  if (!/^E2S[0-9A-F]{8}$/.test(code)) {
-    console.error("Cách dùng: npm run sepay:mock E2SXXXXXXXX [số tiền]");
+function onlineUrl(): string {
+  const m = readFileSync("wrangler.jsonc", "utf8").match(/"APP_URL"\s*:\s*"([^"]+)"/);
+  if (!m?.[1]?.startsWith("https://")) {
+    console.error("Không đọc được APP_URL https trong wrangler.jsonc");
     process.exit(1);
   }
-  let amount = Number(process.argv[3] ?? NaN);
+  return m[1].replace(/\/$/, "");
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const online = args.includes("online");
+  const [codeArg, amountArg] = args.filter((a) => a !== "online");
+  const code = (codeArg ?? "").toUpperCase();
+  if (!/^E2S[0-9A-F]{8}$/.test(code)) {
+    console.error("Cách dùng: npm run sepay:mock E2SXXXXXXXX [số tiền] [online]");
+    process.exit(1);
+  }
+
+  const apiKey = online ? (process.env.SEPAY_WEBHOOK_API_KEY ?? "").trim() : devVar("SEPAY_WEBHOOK_API_KEY");
+  if (!apiKey) {
+    console.error(
+      "Bản online cần API key đã đặt bằng `wrangler secret put SEPAY_WEBHOOK_API_KEY`.\n" +
+        'PowerShell: $env:SEPAY_WEBHOOK_API_KEY="<chuỗi đó>"; npm run sepay:mock ' + code + " online",
+    );
+    process.exit(1);
+  }
+
+  let amount = Number(amountArg ?? NaN);
   if (!Number.isInteger(amount)) {
     // Gọi wrangler bằng node trực tiếp (không qua shell). `code` đã qua regex E2S + 8 hex nên an toàn.
     const out = execFileSync(
       process.execPath,
-      ["node_modules/wrangler/bin/wrangler.js", "d1", "execute", "DB", "--local", "--json", "--command", `SELECT amount_due FROM orders WHERE payment_code = '${code}'`],
+      [
+        "node_modules/wrangler/bin/wrangler.js",
+        "d1",
+        "execute",
+        "DB",
+        online ? "--remote" : "--local",
+        "--json",
+        "--command",
+        `SELECT amount_due FROM orders WHERE payment_code = '${code}'`,
+      ],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     );
     const parsed = JSON.parse(out) as { results: { amount_due: number }[] }[];
     amount = parsed[0]?.results[0]?.amount_due ?? NaN;
     if (!Number.isInteger(amount)) {
-      console.error(`Không tìm thấy đơn ${code} trong D1 local`);
+      console.error(`Không tìm thấy đơn ${code} trong D1 ${online ? "online" : "local"}`);
       process.exit(1);
     }
   }
-  const port = process.env.PORT ?? "5173";
+
+  const base = online ? onlineUrl() : `http://localhost:${process.env.PORT ?? "5173"}`;
   const payload = {
     id: Math.floor(Date.now() / 1000) * 1000 + Math.floor(Math.random() * 1000),
     gateway: "MBBank",
@@ -42,12 +77,12 @@ async function main() {
     transferAmount: amount,
     referenceCode: `MOCK${Date.now()}`,
   };
-  const res = await fetch(`http://localhost:${port}/api/webhooks/sepay`, {
+  const res = await fetch(`${base}/api/webhooks/sepay`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Apikey ${devVar("SEPAY_WEBHOOK_API_KEY")}` },
+    headers: { "content-type": "application/json", authorization: `Apikey ${apiKey}` },
     body: JSON.stringify(payload),
   });
-  console.log(`Webhook ${res.status}: ${await res.text()} (đơn ${code}, ${amount}đ)`);
+  console.log(`Webhook ${res.status}: ${await res.text()} (đơn ${code}, ${amount}đ, ${online ? "online" : "local"})`);
 }
 
 void main();

@@ -35,7 +35,7 @@ export default async function Revenue({ searchParams }: { searchParams: Promise<
         {r.periods.length === 0 ? (
           <p className="text-gray-800">Chưa có kỳ đối soát nào.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">Các kỳ đối soát</caption>
               <thead>

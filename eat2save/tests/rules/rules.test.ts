@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canCustomerCancel, canMerchantCancel } from "../../src/lib/rules/cancel";
 import { canComplain, checkRefundAmount, complaintSlaDeadline, merchantDeduction } from "../../src/lib/rules/complaint";
-import { checkComboItems, checkPickupWindow, checkReduceQty, isDealOrderable, isDealOver } from "../../src/lib/rules/deal";
+import { checkComboItems, checkPickupWindow, checkReduceQty, isDealOrderable, isDealOver, pickupPhase } from "../../src/lib/rules/deal";
 import { applyBps, formatVnd } from "../../src/lib/rules/money";
 import { generatePaymentCode, isPaymentExpired, isValidQty, PAYMENT_CODE_RE, paymentDeadline } from "../../src/lib/rules/order";
 import { payoutPeriodFor, settlePeriod, splitOrder, taxBpsFor } from "../../src/lib/rules/payout";
@@ -13,11 +13,12 @@ import { safeRedirect } from "../../src/lib/rules/redirect";
 import { checkReferral, referralRewardFor } from "../../src/lib/rules/referral";
 import { canReview, reviewInputSchema } from "../../src/lib/rules/review";
 import { canPlaceOrder, hasRole, resolveRole } from "../../src/lib/rules/roles";
+import { emailPasswordEnabled, googleSignInError } from "../../src/lib/rules/signin";
 import { DEFAULT_SETTINGS as S } from "../../src/lib/rules/settings";
-import { addVnMonths, DAY, HOUR, MINUTE, vnDayStart, vnWeekStart } from "../../src/lib/rules/time";
+import { addVnMonths, DAY, HOUR, MINUTE, upcomingHourMarks, vnDayStart, vnWeekStart } from "../../src/lib/rules/time";
 import { checkUpload, detectImageType, MAX_UPLOAD_BYTES, randomImageKey, IMAGE_KEY_RE } from "../../src/lib/rules/upload";
 import { firstOrderVoucher, releasesVoucher } from "../../src/lib/rules/voucher";
-import { decideWebhook, extractPaymentCode, verifySepayAuth } from "../../src/lib/rules/webhook";
+import { bankTransferInfo, decideWebhook, extractPaymentCode, verifySepayAuth } from "../../src/lib/rules/webhook";
 
 // 29/11/2026 12:00 giờ VN
 const NOON = Date.UTC(2026, 10, 29, 5, 0, 0);
@@ -36,6 +37,19 @@ describe("Tiện ích", () => {
   it("tuần bắt đầu thứ Hai giờ VN", () => {
     // 29/11/2026 là Chủ nhật ⇒ thứ Hai 23/11/2026
     expect(vnWeekStart(NOON)).toBe(Date.UTC(2026, 10, 22, 17, 0, 0));
+  });
+  it("mốc lọc nhanh 'lấy sau': giờ tròn kế tiếp, cách 2 giờ, không quá 23:00", () => {
+    expect(upcomingHourMarks(at(15, 20))).toEqual(["16:00", "18:00", "20:00"]);
+    expect(upcomingHourMarks(at(16))).toEqual(["17:00", "19:00", "21:00"]);
+    expect(upcomingHourMarks(at(21, 30))).toEqual(["22:00"]);
+    expect(upcomingHourMarks(at(23, 10))).toEqual([]);
+    expect(upcomingHourMarks(at(0, 5), 2, 1)).toEqual(["01:00", "02:00"]);
+  });
+  it("giai đoạn giờ lấy: sắp tới / đang lấy / đã qua", () => {
+    expect(pickupPhase(at(16, 59), at(17), at(19))).toBe("upcoming");
+    expect(pickupPhase(at(17), at(17), at(19))).toBe("open");
+    expect(pickupPhase(at(19), at(17), at(19))).toBe("open");
+    expect(pickupPhase(at(19, 1), at(17), at(19))).toBe("over");
   });
 });
 
@@ -66,6 +80,30 @@ describe("Vai trò & đăng nhập", () => {
     const h = new Headers({ "cf-connecting-ip": "1.2.3.4", "x-forwarded-for": "9.9.9.9" });
     expect(clientIp(h)).toBe("1.2.3.4");
     expect(clientIp(new Headers({ "x-forwarded-for": "9.9.9.9" }))).toBe("unknown");
+  });
+  it("BR-41 chỉ mở đăng nhập email khi gửi được thư (có domain) hoặc chạy local; còn lại chỉ Google", () => {
+    const prod = "https://eat2save.example.workers.dev";
+    expect(emailPasswordEnabled({ emailFromDomain: "eat2save.id.vn", appUrl: prod })).toBe(true);
+    expect(emailPasswordEnabled({ emailFromDomain: "", appUrl: prod })).toBe(false);
+    expect(emailPasswordEnabled({ emailFromDomain: "   ", appUrl: prod })).toBe(false);
+    expect(emailPasswordEnabled({ emailFromDomain: undefined, appUrl: undefined })).toBe(false);
+    // local: thư xem ở /dev/mailbox
+    expect(emailPasswordEnabled({ emailFromDomain: "", appUrl: "http://localhost:5173" })).toBe(true);
+    expect(emailPasswordEnabled({ emailFromDomain: "", appUrl: "http://127.0.0.1:8787" })).toBe(true);
+    expect(emailPasswordEnabled({ emailFromDomain: "", appUrl: "http://[::1]:5173" })).toBe(true);
+    // tên miền thật chỉ "giống" localhost thì không tính là local
+    expect(emailPasswordEnabled({ emailFromDomain: "", appUrl: "https://localhost.evil.com" })).toBe(false);
+    expect(emailPasswordEnabled({ emailFromDomain: "", appUrl: "không phải url" })).toBe(false);
+  });
+  it("BR-41 lỗi đăng nhập Google hiện bằng tiếng Việt, mã lạ không hiện nguyên văn", () => {
+    expect(googleSignInError(undefined, false)).toBeNull();
+    expect(googleSignInError("", false)).toBeNull();
+    expect(googleSignInError("account_not_linked", true)).toMatch(/chưa xác minh/);
+    expect(googleSignInError("account_not_linked", false)).toMatch(/liên hệ E2S/);
+    expect(googleSignInError("access_denied", false)).toMatch(/hủy/);
+    expect(googleSignInError("state_mismatch", false)).toMatch(/đăng nhập lại/);
+    const odd = googleSignInError("<b>Tài khoản bị khóa, gọi 0900</b>", false);
+    expect(odd).toBe("Đăng nhập Google không thành công, vui lòng thử lại.");
   });
   it("redirect sau đăng nhập chỉ cho đường dẫn nội bộ", () => {
     expect(safeRedirect("/don-hang")).toBe("/don-hang");
@@ -176,6 +214,23 @@ describe("Đặt đơn & thanh toán", () => {
   it("BR-34 chuyển dư: đơn vẫn paid, ghi nhận phần dư", () => {
     const order = { status: "pending_payment", amountDue: 20000, expiresAt: at(12, 15) };
     expect(decideWebhook({ transferType: "in", transferAmount: 25000 }, order, at(12))).toEqual({ action: "mark_paid", overpaid: 5000 });
+  });
+  it("BR-15 tìm mã trong nội dung ngân hàng đã chèn thêm chữ, kể cả khi SePay nhận diện ra mã khác", () => {
+    expect(extractPaymentCode({ code: null, content: "MBVCB.3278461.E2S1A2B3C4D.CT tu 0123456789 NGUYEN VAN A" })).toBe("E2S1A2B3C4D");
+    expect(extractPaymentCode({ code: "", content: "IBFT E2S00FFAA11 thanh toan" })).toBe("E2S00FFAA11");
+    expect(extractPaymentCode({ code: "DH123456", content: "DH123456 E2S1A2B3C4D" })).toBe("E2S1A2B3C4D");
+    expect(extractPaymentCode({ code: null, content: "chuyen tien an trua" })).toBeNull();
+  });
+  it("tài khoản nhận tiền: thiếu hoặc sai cấu hình ⇒ không hiện QR", () => {
+    expect(bankTransferInfo({ SEPAY_BANK_CODE: "MBBank", SEPAY_BANK_ACCOUNT: "0123456789", SEPAY_ACCOUNT_NAME: " NGUYEN VAN A " })).toEqual({
+      bank: "MBBank",
+      account: "0123456789",
+      holder: "NGUYEN VAN A",
+    });
+    expect(bankTransferInfo({})).toBeNull();
+    expect(bankTransferInfo({ SEPAY_BANK_CODE: "MB Bank", SEPAY_BANK_ACCOUNT: "0123456789", SEPAY_ACCOUNT_NAME: "A" })).toBeNull();
+    expect(bankTransferInfo({ SEPAY_BANK_CODE: "MBBank", SEPAY_BANK_ACCOUNT: "0123 456", SEPAY_ACCOUNT_NAME: "A" })).toBeNull();
+    expect(bankTransferInfo({ SEPAY_BANK_CODE: "MBBank", SEPAY_BANK_ACCOUNT: "0123456789", SEPAY_ACCOUNT_NAME: "  " })).toBeNull();
   });
 });
 
@@ -305,7 +360,7 @@ describe("Đánh giá, email, ảnh", () => {
     expect(reviewInputSchema.safeParse({ rating: 5, comment: "x".repeat(501) }).success).toBe(false);
     expect(reviewInputSchema.safeParse({ rating: 4, comment: "ngon" }).success).toBe(true);
   });
-  it("BR-32 ảnh nhận theo nội dung file, ≤ 2 MB, tên do server sinh", () => {
+  it("BR-32 L-12 ảnh nhận theo nội dung file (exe đổi đuôi .png bị từ chối), ≤ 2 MB (ảnh 3 MB bị từ chối), tên do server sinh", () => {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
     const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
     const webp = new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 ");
@@ -313,10 +368,15 @@ describe("Đánh giá, email, ảnh", () => {
     expect(detectImageType(png)).toBe("image/png");
     expect(detectImageType(jpg)).toBe("image/jpeg");
     expect(detectImageType(webp)).toBe("image/webp");
-    expect(checkUpload(exe).ok).toBe(false);
+    // Tên/đuôi file không được dùng: chỉ nội dung quyết định (exe đặt tên "anh.png" vẫn bị từ chối).
+    expect(checkUpload(exe)).toEqual({ ok: false, message: "Chỉ nhận ảnh JPEG, PNG hoặc WebP" });
     const big = new Uint8Array(MAX_UPLOAD_BYTES + 1);
     big.set(jpg);
     expect(checkUpload(big).ok).toBe(false);
+    const threeMb = new Uint8Array(3 * 1024 * 1024);
+    threeMb.set(png);
+    expect(checkUpload(threeMb)).toEqual({ ok: false, message: "Ảnh tối đa 2 MB" });
+    expect(checkUpload(new Uint8Array(0)).ok).toBe(false);
     const k1 = randomImageKey("deal", "image/png");
     expect(k1).toMatch(IMAGE_KEY_RE);
     expect(randomImageKey("deal", "image/png")).not.toBe(k1);

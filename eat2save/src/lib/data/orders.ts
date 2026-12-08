@@ -1,15 +1,16 @@
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { schema, type Db } from "../../db/client";
-import { canCustomerCancel, canMerchantCancel } from "../rules/cancel";
+import { cancelRefundAmount, canCustomerCancel, canMerchantCancel } from "../rules/cancel";
 import { isDealOrderable, orderCutoff } from "../rules/deal";
 import { generatePaymentCode, isValidQty, paymentDeadline } from "../rules/order";
 import { taxBpsFor } from "../rules/payout";
-import { canConfirmPickup, generatePickupCode, normalizePickupCode, PICKUP_GRACE } from "../rules/pickup";
+import { canConfirmPickup, generatePickupCode, normalizePickupCode, PICKUP_GRACE, pickupWindowFloor } from "../rules/pickup";
 import { earnsPoints, pointsEarned } from "../rules/points";
 import { computeAmountDue } from "../rules/pricing";
 import { canPlaceOrder } from "../rules/roles";
 import type { Settings } from "../rules/settings";
 import { MINUTE } from "../rules/time";
+import { firstOrderVoucher, PAID_ORDER_STATUSES } from "../rules/voucher";
 import { decideWebhook, extractPaymentCode, type SepayPayload } from "../rules/webhook";
 import { AppError, badRequest, changes, conflict, newId, notFound, requireActor, requireRole, type Actor } from "./common";
 import {
@@ -62,16 +63,16 @@ export async function createOrder(
   if (!isDealOrderable(deal, now)) throw conflict("Deal đã hết suất hoặc đã ngừng nhận đơn");
   if (deal.qtyRemaining < input.qty) throw conflict(`Chỉ còn ${deal.qtyRemaining} suất`);
 
-  // BR-26: voucher đơn đầu tự áp.
+  // BR-26: voucher đơn đầu tự áp (đơn đã hủy/hoàn/hết hạn trả lại quyền dùng voucher).
   const [paid, held] = await Promise.all([
-    db.select({ id: schema.orders.id }).from(schema.orders).where(and(eq(schema.orders.userId, a.id), isNotNull(schema.orders.paidAt))).get(),
+    hasPaidOrderQuery(db, a.id).get(),
     db
       .select({ id: schema.orders.id })
       .from(schema.orders)
       .where(and(eq(schema.orders.userId, a.id), eq(schema.orders.status, "pending_payment"), sql`${schema.orders.voucherAmount} > 0`))
       .get(),
   ]);
-  const voucher = paid || held ? 0 : settings.firstOrderVoucher;
+  const voucher = firstOrderVoucher({ hasPaidOrder: !!paid, voucherHeldByOtherOrder: !!held }, settings);
   const balance = input.usePoints > 0 ? await pointsBalance(db, a.id) : 0;
   const amount = computeAmountDue({
     unitPrice: deal.price,
@@ -150,11 +151,17 @@ export async function createOrder(
 /** Ước tính cho form đặt đơn: số dư điểm và voucher đơn đầu (server vẫn tính lại khi tạo đơn). */
 export async function orderFormContext(db: Db, actor: Actor | null, settings: Settings) {
   if (!actor || actor.role !== "customer") return { balance: 0, voucher: 0 };
-  const [balance, paid] = await Promise.all([
-    pointsBalance(db, actor.id),
-    db.select({ id: schema.orders.id }).from(schema.orders).where(and(eq(schema.orders.userId, actor.id), isNotNull(schema.orders.paidAt))).get(),
-  ]);
-  return { balance, voucher: paid ? 0 : settings.firstOrderVoucher };
+  const [balance, paid] = await Promise.all([pointsBalance(db, actor.id), hasPaidOrderQuery(db, actor.id).get()]);
+  return { balance, voucher: firstOrderVoucher({ hasPaidOrder: !!paid, voucherHeldByOtherOrder: false }, settings) };
+}
+
+/** BR-26: tài khoản đã có đơn paid/completed/no_show (đơn hủy/hoàn/hết hạn không tính). */
+function hasPaidOrderQuery(db: Db, userId: string) {
+  return db
+    .select({ id: schema.orders.id })
+    .from(schema.orders)
+    .where(and(eq(schema.orders.userId, userId), inArray(schema.orders.status, [...PAID_ORDER_STATUSES])))
+    .limit(1);
 }
 
 // ───────────── Hết hạn thanh toán (BR-13) ─────────────
@@ -271,10 +278,11 @@ const orderView = {
     pickupEnd: schema.deals.pickupEnd,
     imageKey: schema.deals.imageKey,
   },
-  store: { id: schema.stores.id, name: schema.stores.name, address: schema.stores.address, phone: schema.stores.phone },
+  // lat/lng: nút "Chỉ đường" ở trang chi tiết đơn.
+  store: { id: schema.stores.id, name: schema.stores.name, address: schema.stores.address, phone: schema.stores.phone, lat: schema.stores.lat, lng: schema.stores.lng },
 };
 
-export type OrderView = { order: Order; deal: { id: string; title: string; kind: "combo" | "item"; size: "S" | "M" | "L" | null; pickupStart: number; pickupEnd: number; imageKey: string | null }; store: { id: string; name: string; address: string; phone: string } };
+export type OrderView = { order: Order; deal: { id: string; title: string; kind: "combo" | "item"; size: "S" | "M" | "L" | null; pickupStart: number; pickupEnd: number; imageKey: string | null }; store: { id: string; name: string; address: string; phone: string; lat: number; lng: number } };
 
 /** Khách chỉ xem được đơn của mình; đơn người khác ⇒ 404. Tự hết hạn "lười" nếu quá 15 phút. */
 export async function getMyOrder(db: Db, actor: Actor | null, orderId: string, now: number): Promise<OrderView> {
@@ -306,6 +314,23 @@ export async function listMyOrders(db: Db, actor: Actor | null): Promise<OrderVi
     .where(eq(schema.orders.userId, a.id))
     .orderBy(desc(schema.orders.createdAt))
     .limit(100)
+    .all();
+}
+
+/**
+ * Trang chủ – "Đơn sắp lấy": đơn đã thanh toán của chính khách, còn lấy được (BR-18: chưa quá giờ kết thúc + 30 phút),
+ * khung lấy sớm nhất trước. Chưa đăng nhập / không phải khách ⇒ rỗng.
+ */
+export async function listUpcomingPickups(db: Db, actor: Actor | null, now: number, limit = 3): Promise<OrderView[]> {
+  if (!actor || actor.role !== "customer") return [];
+  return db
+    .select(orderView)
+    .from(schema.orders)
+    .innerJoin(schema.deals, eq(schema.deals.id, schema.orders.dealId))
+    .innerJoin(schema.stores, eq(schema.stores.id, schema.orders.storeId))
+    .where(and(eq(schema.orders.userId, actor.id), eq(schema.orders.status, "paid"), gte(schema.deals.pickupEnd, pickupWindowFloor(now))))
+    .orderBy(asc(schema.deals.pickupStart), asc(schema.orders.createdAt))
+    .limit(limit)
     .all();
 }
 
@@ -343,7 +368,7 @@ async function createRefund(
       id: newId(),
       orderId: order.id,
       userId: order.userId,
-      amount: order.amountReceived ?? order.amountDue,
+      amount: cancelRefundAmount(order),
       reason,
       bankName: bank?.bankName ?? null,
       bankAccount: bank?.bankAccount ?? null,

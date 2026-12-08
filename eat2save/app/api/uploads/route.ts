@@ -11,7 +11,10 @@ export const POST = route(async ({ req, db, actor, now }) => {
   const purpose = new URL(req.url).searchParams.get("purpose");
   if (purpose !== "deal" && purpose !== "store" && purpose !== "complaint") throw new AppError(400, "Loại ảnh không hợp lệ");
   if (purpose !== "complaint" && a.role !== "merchant") throw new AppError(403, "Bạn không có quyền tải ảnh này");
-  if (Number(req.headers.get("content-length") ?? "0") > MAX_UPLOAD_BYTES + 64 * 1024) throw new AppError(413, "Ảnh tối đa 2 MB");
+  // Bắt buộc có Content-Length (trình duyệt luôn gửi) để không phải đọc cả body lớn rồi mới biết quá cỡ.
+  const len = Number(req.headers.get("content-length") ?? Number.NaN);
+  if (!Number.isFinite(len)) throw new AppError(411, "Thiếu độ dài dữ liệu ảnh");
+  if (len > MAX_UPLOAD_BYTES + 64 * 1024) throw new AppError(413, "Ảnh tối đa 2 MB");
   await enforceLimit(db, "upload", a.id, LIMITS.upload, now);
 
   const form = await req.formData().catch(() => null);

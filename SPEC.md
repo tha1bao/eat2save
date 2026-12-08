@@ -1,6 +1,6 @@
 # Eat2Save – SPEC (đặc tả nghiệp vụ MVP)
 
-> **v1.0 – 29/11/2026.** Nguồn: quyết định CP3/CP4 của nhóm GR1 – EXE101; v0.2 thêm mục 17 (checklist 20 việc trước launch); v1.0 chốt toàn bộ mục `[MỞ]` qua phỏng vấn (xem mục 18).
+> **v1.3 – 08/12/2026.** Nguồn: quyết định CP3/CP4 của nhóm GR1 – EXE101; v0.2 thêm mục 17 (checklist 20 việc trước launch); v1.0 chốt toàn bộ mục `[MỞ]` qua phỏng vấn (xem mục 18); v1.1 thêm bản đồ, tìm quán và gợi ý theo hành vi (mục 19, BR-36 → BR-40); v1.2 chỉ mở đăng nhập bằng email khi gửi được thư, chưa có thì chỉ đăng nhập Google (BR-41); v1.3 bỏ thư chờ gửi đã quá hạn thay vì gửi dồn khi mới có domain gửi thư (BR-42).
 > Mỗi luật nghiệp vụ có mã `BR-xx`, mỗi yêu cầu trước launch có mã `L-xx` (xem `LAUNCH_CHECKLIST.md`). **Mỗi BR phải có ít nhất 1 test** mang đúng mã đó trong tên test.
 > Không còn mục `[MỞ]`. Mọi thay đổi nghiệp vụ sau v1.0 phải ghi vào mục 18 và tăng phiên bản.
 > Các con số đánh dấu ⚙️ là **cấu hình admin sửa được trên giao diện** (trang "Cấu hình phí"); giá trị ghi trong SPEC là mặc định. Khi giá trị ảnh hưởng đến tiền/điểm của một đơn, đơn lưu lại giá trị tại thời điểm đặt.
@@ -32,6 +32,7 @@ Eat2Save là web app **mobile-first** giúp cửa hàng ăn uống bán thực p
 - Email + mật khẩu (bắt buộc xác minh email trước khi đặt đơn) và **Google**.
 - **BR-03** Chưa đăng nhập vẫn xem được danh sách deal; muốn đặt đơn phải đăng nhập và đã xác minh email.
 - **BR-04** Giới hạn tần suất: đăng nhập/đăng ký/quên mật khẩu tối đa 5 lần/phút/IP (IP lấy từ header `cf-connecting-ip`).
+- **BR-41** (v1.2) Đăng ký / đăng nhập / quên mật khẩu bằng **email + mật khẩu chỉ mở khi gửi được email**: đã cấu hình `EMAIL_FROM_DOMAIN` (mục 12), hoặc đang chạy local (thư xem ở `/dev/mailbox`). Chưa gửi được thư thì server tắt hẳn các đường này và trang chỉ còn nút **Google** (kể cả đăng ký cửa hàng); tài khoản Google đã được Google xác minh email nên đặt đơn được ngay (BR-03). Lý do: tài khoản email không nhận được thư xác minh sẽ kẹt, và còn chặn luôn đăng nhập Google bằng cùng địa chỉ. Cấu hình domain xong là email tự mở lại, không sửa code. Lỗi đăng nhập Google hiện bằng tiếng Việt, không hiện nguyên văn mã lỗi trên URL.
 - Zalo ZNS: **không làm ở MVP** (để giai đoạn sau).
 
 ## 4. Cửa hàng
@@ -115,8 +116,12 @@ Với mỗi đơn `completed` hoặc `no_show` (tính trên **giá bán × số 
 ## 12. Thông báo (Cloudflare Email Sending)
 
 Email gửi khi: xác minh email, quên mật khẩu, đơn đã thanh toán (kèm mã lấy hàng), **nhắc 30 phút trước khung lấy hàng** (Cron Trigger mỗi 5 phút; bỏ qua nếu đơn thanh toán khi đã còn dưới 30 phút đến giờ bắt đầu), đơn bị quán hủy, trạng thái khiếu nại/hoàn tiền, quán được duyệt.
-- Tên miền gửi thư **chưa mua** (dự kiến kiểu `eat2save.id.vn`). Code đọc từ cấu hình `EMAIL_FROM_DOMAIN` (biến trong `wrangler.jsonc`), địa chỉ gửi `no-reply@<EMAIL_FROM_DOMAIN>`; không viết cứng domain trong code. Ở local, khi chưa có domain thì giả lập việc gửi và ghi log qua `logSafe`.
-- **BR-31** Gửi email thất bại không làm hỏng giao dịch chính (đơn vẫn `paid`), lỗi được ghi log để gửi lại.
+- Tên miền gửi thư **chưa mua** (dự kiến kiểu `eat2save.id.vn`). Code đọc từ cấu hình `EMAIL_FROM_DOMAIN` (biến trong `wrangler.jsonc`), địa chỉ gửi `no-reply@<EMAIL_FROM_DOMAIN>`; không viết cứng domain trong code. Ở local, khi chưa có domain thì giả lập việc gửi và ghi log qua `logSafe`. Bản deploy chưa có domain thì không gửi được thư nào ⇒ chỉ đăng nhập bằng Google (BR-41); khách xem mã lấy hàng ở trang "Đơn của tôi". Thư phát sinh lúc chưa có domain chỉ được gửi bù khi cấu hình xong nếu còn hạn (BR-42).
+- **BR-31** Gửi email thất bại không làm hỏng giao dịch chính (đơn vẫn `paid`), lỗi được ghi log để gửi lại (chỉ khi thư còn hạn – BR-42).
+- **BR-42** (v1.3) Thư nằm chờ trong hàng đợi gửi đã **quá hạn thì bỏ, không gửi nữa** (trạng thái `failed`, lý do "Quá hạn, không gửi"), để ngày cấu hình `EMAIL_FROM_DOMAIN` khách không nhận hàng loạt thư cũ, lỗi thời. Hạn gửi là mốc **sớm hơn** giữa:
+  - **24 giờ** sau lúc tạo thư (mọi loại thư);
+  - hạn riêng: thư **nhắc giờ lấy** hết hạn khi tới giờ bắt đầu lấy; thư **đã thanh toán** (kèm mã lấy hàng) hết hạn khi qua giờ kết thúc lấy + 30 phút ân hạn (lúc đó đơn đã `completed`/`no_show` – BR-18, BR-19).
+  - Đúng mốc hạn cũng tính là quá hạn. Cron gửi lại (BR-31) bỏ toàn bộ thư quá hạn trước khi gửi, kể cả khi chưa có domain, nên thư quá hạn không chặn thư mới.
 
 ## 13. Ảnh (R2)
 
@@ -124,7 +129,7 @@ Email gửi khi: xác minh email, quên mật khẩu, đơn đã thanh toán (k�
 
 ## 14. Trang cần có
 
-**Khách:** Trang chủ (deal đang mở ở Hòa Lạc, lọc theo loại quán/size/giờ lấy, sắp xếp theo khoảng cách nếu cho phép định vị) · Chi tiết deal · Trang quán · Thanh toán (QR, đếm ngược 15 phút, tự chuyển sang thành công) · Đơn của tôi (mã lấy hàng + QR) · Khiếu nại · Ví điểm & giới thiệu · Tài khoản.
+**Khách:** Trang chủ (mục "Đơn sắp lấy" ở đầu trang khi khách có đơn đã thanh toán còn lấy được – BR-18, kèm nút xem mã lấy hàng và chỉ đường; deal đang mở ở Hòa Lạc, thẻ deal ghi "Đặt trước HH:MM" khi còn ≤ 2 giờ tới giờ ngừng nhận đơn – BR-09; lọc theo loại quán/size/giờ lấy, trên điện thoại dải lọc bám đỉnh khi cuộn; sắp xếp theo khoảng cách nếu cho phép định vị, mục "Gợi ý cho bạn" – BR-39) · Chi tiết deal (mục "Có thể bạn thích" – BR-40) · Trang quán · **Bản đồ quán** (tìm quán, lọc theo loại, tô nổi quán gợi ý – BR-36, BR-37) · Thanh toán (QR, đếm ngược 15 phút, tự chuyển sang thành công) · Đơn của tôi (mã lấy hàng + QR) · Khiếu nại · Ví điểm & giới thiệu · Tài khoản (bật/tắt gợi ý theo sở thích, xóa lịch sử xem – BR-38).
 **Quán:** Đăng ký quán (thêm quán mới) · Chọn quán đang thao tác (khi có nhiều quán) · Bảng điều khiển hôm nay · Đăng deal nhanh (mục tiêu < 2 phút, có nút "đăng lại deal hôm qua") · Đơn hàng · Quét mã lấy hàng · Doanh thu & đối soát.
 **Admin:** Duyệt quán · Đơn hàng · Khiếu nại (SLA 24h) · Giao dịch cần xử lý tay · Đối soát trả tiền quán · Cấu hình phí (mọi giá trị ⚙️: hoa hồng, phí thanh toán, thuế, voucher đơn đầu, tỉ lệ tích / đổi / trần / hạn điểm, thưởng giới thiệu, chu kỳ đối soát) · Thống kê (GMV, doanh thu E2S, số đơn, khách hoạt động).
 
@@ -134,7 +139,7 @@ Giao hàng, app native, Zalo ZNS, Boost/Spotlight (chỉ thử nghiệm), đồn
 
 ## 16. Kỹ thuật (chốt theo video 200Lab)
 
-Next.js (App Router) chạy bằng **vinext** trên **Cloudflare Workers** · **D1** (qua Drizzle) · **Better Auth** · **Cloudflare Email Sending** · **R2** · **SePay** (VietQR + webhook) · Zod cho validate · **Sentry** (`@sentry/cloudflare`, `sendDefaultPii: false`) **kèm Workers Observability** cho theo dõi lỗi · Cron Trigger cho hết hạn đơn / no-show / nhắc lấy hàng / hết hạn điểm / sao lưu D1.
+Next.js (App Router) chạy bằng **vinext** trên **Cloudflare Workers** · **D1** (qua Drizzle) · **Better Auth** · **Cloudflare Email Sending** · **R2** · **SePay** (VietQR + webhook) · Zod cho validate · **Sentry** (`@sentry/cloudflare`, `sendDefaultPii: false`) **kèm Workers Observability** cho theo dõi lỗi · Cron Trigger cho hết hạn đơn / no-show / nhắc lấy hàng / hết hạn điểm / xóa lịch sử xem quá hạn / sao lưu D1 · **Goong Maps** (vẽ bằng thư viện MapLibre GL, chỉ tải ở trang bản đồ) cho bản đồ quán.
 
 ## 17. Yêu cầu trước khi launch (bảo mật, vận hành, trợ năng)
 
@@ -148,7 +153,7 @@ App **chỉ được coi là sẵn sàng launch** khi cả 20 mục `L-01` → `
 
 Các mục kiểm được bằng code phải có test mang mã `L-xx` trong tên, giống `BR-xx`.
 
-## 18. Nhật ký quyết định (v1.0 – 29/11/2026)
+## 18. Nhật ký quyết định (v1.0 – 29/11/2026, v1.1 – 02/12/2026, v1.2 – 08/12/2026, v1.3 – 08/12/2026)
 
 Các câu hỏi mở của v0.2 và những chỗ mơ hồ/mâu thuẫn phát hiện khi rà soát, đã chốt qua phỏng vấn:
 
@@ -172,3 +177,35 @@ Các câu hỏi mở của v0.2 và những chỗ mơ hồ/mâu thuẫn phát hi
 | 16 | Trừ lại điểm khi hoàn tiền | Số dư không âm, chỉ trừ tối đa bằng số dư | BR-29 |
 | 17 | Voucher dùng chung với điểm? Voucher khi đơn `expired`? | Voucher đơn đầu tự áp, dùng chung được với điểm; đơn `expired`/hủy/hoàn trả lại voucher và điểm | BR-26, BR-13 |
 | 18 | Một chủ quán có nhiều quán? | Có – một tài khoản merchant sở hữu nhiều quán, mỗi quán duyệt riêng; BR-01 giữ nguyên (chủ quán mua hàng bằng tài khoản khách riêng) | BR-02, BR-05 |
+| 19 | (v1.1) Bản đồ dùng nguồn nào? | **Goong Maps**, vẽ bằng MapLibre GL. Map Key là key công khai phía trình duyệt: đặt trong secret `GOONG_MAPTILES_KEY` (không commit), giới hạn theo domain trong trang quản trị Goong | BR-37, mục 16 |
+| 20 | (v1.1) Gợi ý dựa trên dữ liệu nào? | Chỉ khách đã đăng nhập: lượt xem deal/quán + đơn đã mua + đánh giá; lưu 90 ngày; mặc định bật, khách tắt và xóa lịch sử được; người chưa đăng nhập chỉ thấy gợi ý chung | BR-38, BR-39 |
+| 21 | (v1.1) Gợi ý hiện ở đâu? | Trang chủ ("Gợi ý cho bạn"), trang deal ("Có thể bạn thích"), bản đồ (tô nổi quán gợi ý) | BR-39, BR-40 |
+| 22 | (v1.1) Gợi ý có phải "AI dự báo" (mục 15)? | Không – chấm điểm theo luật cố định, giải thích được (mỗi gợi ý có lý do). AI dự báo vẫn ngoài phạm vi | BR-39 |
+| 23 | (v1.1) Tìm kiếm khi gõ không dấu? | Có – không phân biệt hoa/thường và dấu, khớp theo đầu từ; áp cho cả ô tìm deal ở trang chủ | BR-36 |
+| 24 | (v1.2) Chưa có domain gửi email thì đăng nhập thế nào? | Tạm **chỉ đăng nhập/đăng ký bằng Google** (kể cả chủ quán); email + mật khẩu tự mở lại khi cấu hình `EMAIL_FROM_DOMAIN`. Tài khoản email đã kẹt (chưa xác minh) được xóa tay khi chủ tài khoản yêu cầu | BR-41, mục 3, mục 12 |
+| 25 | (v1.3) Thư chờ gửi từ lúc chưa có domain có được gửi bù khi cấu hình `EMAIL_FROM_DOMAIN`? | Chỉ gửi thư còn hạn. Thư quá **24 giờ** bị bỏ; thư nhắc giờ lấy hết hạn khi tới giờ bắt đầu lấy; thư đã thanh toán hết hạn khi qua giờ kết thúc lấy + 30 phút. Thư quá hạn chuyển `failed`, ghi lý do, không gửi | BR-42, BR-31, mục 12 |
+
+## 19. Bản đồ, tìm quán và gợi ý (v1.1)
+
+- **BR-36** Tìm kiếm:
+  - Không phân biệt hoa/thường và dấu tiếng Việt (`đ` = `d`): "banh mi" tìm ra "Bánh mì", "DUONG 21" ra "Đường 21".
+  - Từ khóa (tối đa 60 ký tự) được tách thành các từ; **mọi từ đều phải khớp**, và mỗi từ khớp với **đầu một từ** trong nội dung (gõ "mi" khớp "mì" nhưng không khớp "tiệm"). Từ khóa chỉ toàn ký tự đặc biệt ⇒ không có kết quả.
+  - Tìm quán (trang bản đồ): khớp tên quán, địa chỉ, mô tả, tên deal và món của các deal đang nhận đơn; chỉ quán `active` (BR-05). Thứ tự: khớp trên tên quán trước, rồi quán đang có deal, rồi theo tên.
+  - Tìm deal (trang chủ): khớp tên deal, tên quán và món trong combo; giữ thứ tự theo giờ lấy.
+- **BR-37** Bản đồ quán:
+  - Hiện mọi quán `active` tại tọa độ quán đã khai, kèm số deal đang nhận đơn (BR-09) và giá thấp nhất; lọc được theo loại quán và "chỉ quán đang có deal".
+  - Luôn có **danh sách quán** đi kèm bản đồ (dùng được bằng bàn phím và trình đọc màn hình – L-20); thiếu Map Key hoặc bản đồ lỗi thì danh sách vẫn dùng được.
+  - Vị trí của khách (nút "Vị trí của tôi") chỉ xử lý trong trình duyệt để tính khoảng cách, **không gửi lên server, không lưu**.
+- **BR-38** Lịch sử xem (dữ liệu cho gợi ý):
+  - Chỉ ghi cho tài khoản `customer` đã đăng nhập và **đang bật** "Gợi ý theo sở thích" (mặc định bật). Chỉ ghi 2 loại: xem chi tiết deal, xem trang quán (kèm thời điểm). Không ghi vị trí, không ghi từ khóa tìm kiếm.
+  - Cùng một deal/quán trong cùng khung 30 phút chỉ tính 1 lượt; tối đa 120 lượt ghi/giờ/tài khoản (L-05).
+  - Lưu tối đa **90 ngày**; cron hằng ngày xóa phần quá hạn.
+  - Khách tắt "Gợi ý theo sở thích" ⇒ ngừng ghi và không dùng dữ liệu cá nhân (lượt xem, đơn, đánh giá) để gợi ý. Bấm "Xóa lịch sử xem" ⇒ xóa ngay toàn bộ lượt xem của mình. Khách chỉ xóa được lịch sử của chính mình (L-03).
+- **BR-39** "Gợi ý cho bạn" (trang chủ) và tô nổi trên bản đồ:
+  - Ứng viên: deal đang nhận đơn (BR-09) của quán `active`; bỏ deal mà khách đang có đơn `pending_payment`/`paid`; bỏ quán khách đã đánh giá ≤ 2 sao trong 90 ngày.
+  - Tín hiệu cá nhân trong 90 ngày, càng cũ càng nhẹ (giảm một nửa sau mỗi 14 ngày): mỗi đơn đã thanh toán (`paid`/`completed`/`no_show`) nặng gấp 5 lượt xem; đánh giá ≥ 4 sao cộng thêm cho quán. Từ đó tính độ thích từng quán và từng loại quán.
+  - Điểm gợi ý cộng các phần: quán hay ghé, loại quán hay chọn, "khách có cùng quán quen cũng mua ở đây" (chỉ đếm số khách, không lộ danh tính), độ phổ biến hôm nay (tỉ lệ suất đã bán), đánh giá quán (từ 3 lượt), mức giảm, sắp ngừng nhận đơn (còn ≤ 2 giờ). Trọng số cố định trong code (không phải cấu hình ⚙️).
+  - Tối đa **6 deal**, tối đa **2 deal/quán**; mỗi deal kèm **một lý do ngắn** (ví dụ "Bạn từng mua ở quán này", "Sắp ngừng nhận đơn").
+  - Chưa đăng nhập, không phải khách, chưa có lịch sử hoặc đã tắt gợi ý ⇒ gợi ý chung **"Đang được đặt nhiều"** (chỉ dùng độ phổ biến, đánh giá, mức giảm, giờ), không dùng dữ liệu cá nhân.
+  - Trang chủ chỉ hiện mục này khi không lọc/tìm và có **từ 4 deal đang mở**. Bản đồ luôn tô nổi quán của các deal được gợi ý.
+- **BR-40** "Có thể bạn thích" (trang chi tiết deal): tối đa **4** deal khác đang nhận đơn, tối đa 2 deal/quán, không gồm deal đang xem. Ưu tiên: khách đã mua ở quán này cũng mua, cùng loại quán, gần quán này (≤ 1 km, tính từ tọa độ hai quán) và độ thích cá nhân (chỉ khi được phép theo BR-38). Mỗi deal kèm một lý do.

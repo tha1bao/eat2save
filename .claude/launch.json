@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "eat2save-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "eat2save-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["eat2save/node_modules/vite/bin/vite.js", "preview", "eat2save", "--port", "5173", "--strictPort"],
+      "port": 5173
+    }
+  ]
+}

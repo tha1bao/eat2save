@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { devMailbox } from "@/src/lib/data/outbox";
 import { formatVnDateTime } from "@/src/lib/rules/time";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 // Hộp thư local: chỉ bật khi APP_URL là localhost và chưa cấu hình EMAIL_FROM_DOMAIN.
 export default async function DevMailbox() {
-  if (!devMailboxEnabled()) notFound();
+  if (!devMailboxEnabled((await headers()).get("host"))) notFound();
   const mails = await devMailbox(getDb());
   return (
     <Page title="Hộp thư local (dev)">

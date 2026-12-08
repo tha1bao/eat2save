@@ -2,10 +2,13 @@
 // CHỈ dùng cho local. Không chạy lên production.
 import { hashPassword } from "better-auth/crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { DAY, vnDayStart } from "../src/lib/rules/time";
 
 const now = Date.now();
 const MIN = 60_000;
 const round5 = (ms: number) => Math.ceil(ms / (5 * MIN)) * 5 * MIN;
+// BR-08: khung lấy hàng phải nằm trong hôm nay (giờ VN), kết thúc muộn nhất 23:59.
+const DAY_END = vnDayStart(now) + DAY - MIN;
 
 function q(v: string | number | null | boolean): string {
   if (v === null) return "NULL";
@@ -21,6 +24,7 @@ function insert(table: string, row: Record<string, string | number | null | bool
 const sql: string[] = [
   "PRAGMA foreign_keys = OFF;",
   ...[
+    "user_views", "user_prefs",
     "points_ledger", "referrals", "reviews", "complaints", "refunds", "manual_transactions", "sepay_transactions",
     "payout_adjustments", "payout_periods", "orders", "deal_items", "deals", "stores", "email_outbox", "rate_limits",
     "settings", "session", "account", "verification", "user",
@@ -63,12 +67,13 @@ function store(owner: string, s: StoreSeed) {
 type DealSeed = { kind: "combo" | "item"; size?: "S" | "M" | "L"; title: string; price: number; original: number; qty: number; startIn: number; hours: number; items?: [string, number][]; note?: string };
 function deal(storeId: string, d: DealSeed) {
   const did = uuid();
-  const start = round5(now + d.startIn * MIN);
+  const end = Math.min(round5(now + d.startIn * MIN) + d.hours * 60 * MIN, DAY_END);
+  const start = Math.min(round5(now + d.startIn * MIN), end - 30 * MIN);
   sql.push(
     insert("deals", {
       id: did, store_id: storeId, kind: d.kind, size: d.size ?? null, title: d.title, price: d.price,
       original_price: d.original, qty_total: d.qty, qty_remaining: d.qty, pickup_start: start,
-      pickup_end: start + d.hours * 60 * MIN, image_key: null, allergy_note: d.note ?? "", status: "open",
+      pickup_end: end, image_key: null, allergy_note: d.note ?? "", status: "open",
       created_at: now, closed_at: null,
     }),
   );
@@ -116,6 +121,11 @@ async function main() {
       "",
     ].join("\n"),
   );
+  if (DAY_END - now < 90 * MIN) {
+    process.stdout.write(
+      "⚠️  Đã gần nửa đêm (giờ VN): khung lấy hàng phải kết thúc trước 23:59 (BR-08) nên deal demo có thể đã ngừng nhận đơn (BR-09). Chạy lại seed sau 0:00 hoặc vào ban ngày.\n",
+    );
+  }
 }
 
 void main();

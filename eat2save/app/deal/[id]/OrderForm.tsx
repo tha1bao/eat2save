@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { post } from "@/src/components/client-api";
 import { Alert, Button } from "@/src/components/form";
+import { ActionBar } from "@/src/components/ui";
 import { formatVnd } from "@/src/lib/rules/money";
 import { computeAmountDue } from "@/src/lib/rules/pricing";
 
@@ -65,7 +66,7 @@ export function OrderForm(p: Props) {
 
       <dl className="mt-4 space-y-1 text-sm">
         <div className="flex justify-between">
-          <dt>Tạm tính</dt>
+          <dt>Tạm tính ({qty} suất)</dt>
           <dd>{formatVnd(est.subtotal)}</dd>
         </div>
         {est.voucherApplied > 0 && (
@@ -85,12 +86,23 @@ export function OrderForm(p: Props) {
           <dd>{formatVnd(est.amountDue)}</dd>
         </div>
       </dl>
-
-      <Alert kind="error">{error}</Alert>
-      <Button type="submit" disabled={busy} className="mt-4 w-full">
-        {busy ? "Đang giữ suất…" : "Đặt và thanh toán VietQR"}
-      </Button>
       <p className="mt-2 text-xs text-gray-700">Suất được giữ 15 phút để bạn chuyển khoản. Bạn tự đến quán lấy trong khung giờ.</p>
+
+      {/* Điện thoại: số tiền + nút đặt luôn nằm ở đáy màn hình, không phải cuộn tìm. */}
+      <ActionBar>
+        {error && (
+          <div className="basis-full">
+            <Alert kind="error">{error}</Alert>
+          </div>
+        )}
+        <div className="min-w-0 md:hidden" aria-hidden="true">
+          <p className="text-xs text-gray-700">Cần thanh toán</p>
+          <p className="text-lg font-extrabold leading-tight text-brand-900">{formatVnd(est.amountDue)}</p>
+        </div>
+        <Button type="submit" disabled={busy} className="flex-1 md:w-full">
+          {busy ? "Đang giữ suất…" : "Đặt và thanh toán"}
+        </Button>
+      </ActionBar>
     </form>
   );
 }

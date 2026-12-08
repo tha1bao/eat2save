@@ -5,7 +5,7 @@ import { formatVnDate } from "@/src/lib/rules/time";
 import { appUrl, getDb } from "@/src/lib/server/context";
 import { requirePageActor } from "@/src/lib/server/page";
 import { Card, Page, Stat } from "@/src/components/ui";
-import { CopyButton } from "./CopyButton";
+import { CopyButton } from "@/src/components/CopyButton";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +44,9 @@ export default async function Wallet() {
             <p className="mt-3">
               Mã của bạn: <span className="font-mono text-2xl font-bold tracking-widest text-brand-900">{w.referralCode}</span>
             </p>
-            <CopyButton text={link} />
+            <div className="mt-2">
+              <CopyButton text={link} label="Sao chép link giới thiệu" />
+            </div>
           </>
         )}
         <p className="mt-2 text-sm text-gray-800">Đã giới thiệu thành công: {w.successfulReferrals} người</p>

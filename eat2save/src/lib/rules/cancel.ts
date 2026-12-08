@@ -20,3 +20,11 @@ export function canCustomerCancel(
 export function canMerchantCancel(order: { status: string }): boolean {
   return order.status === "paid";
 }
+
+/**
+ * BR-20/21 + BR-34: hủy đơn hoàn 100% **số tiền phải trả của đơn**. Phần chuyển dư (nếu có) đã nằm trong
+ * "giao dịch cần xử lý tay" để admin hoàn riêng, nên không cộng vào đây (tránh hoàn phần dư hai lần).
+ */
+export function cancelRefundAmount(order: { amountDue: number; amountReceived: number | null }): number {
+  return Math.min(order.amountDue, order.amountReceived ?? order.amountDue);
+}

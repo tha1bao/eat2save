@@ -4,6 +4,15 @@ BETTER_AUTH_URL=http://localhost:5173
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 SEPAY_WEBHOOK_API_KEY=thay-bang-chuoi-ngau-nhien
+# Tài khoản nhận tiền hiện trên VietQR (trang /thanh-toan). Local để giá trị demo; production đặt bằng
+# `wrangler secret put` (không ghi vào wrangler.jsonc vì repo có trên GitHub). Thiếu ⇒ trang thanh toán không hiện QR.
+# SEPAY_BANK_CODE là short_name trong https://qr.sepay.vn/banks.json: MBBank, ACB, TPBank, VPBank, Vietcombank, Sacombank…
+SEPAY_BANK_CODE=MBBank
+SEPAY_BANK_ACCOUNT=0000000000
+SEPAY_ACCOUNT_NAME=EAT2SAVE DEMO
 # Danh sách email admin, cách nhau bằng dấu phẩy
 ADMIN_EMAILS=admin@eat2save.local
 SENTRY_DSN=
+# Map Key của Goong (account.goong.io → Keys). Khóa này lộ ra trình duyệt: giới hạn theo domain trong trang Goong.
+# Để trống thì trang /ban-do chỉ hiện danh sách quán.
+GOONG_MAPTILES_KEY=

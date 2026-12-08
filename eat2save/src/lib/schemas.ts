@@ -3,19 +3,29 @@ import { z } from "zod";
 import { refundBankSchema } from "./rules/refund";
 import { IMAGE_KEY_RE } from "./rules/upload";
 
+// Thông báo mặc định của Zod (trường hợp schema không tự ghi thông báo) cũng bằng tiếng Việt.
+z.config(z.locales.vi());
+
 const money = z
   .number({ error: "Giá phải là số" })
   .int("Giá phải là số nguyên")
   .positive("Giá phải lớn hơn 0")
   .max(10_000_000, "Giá quá lớn");
-const shortText = (max: number, label: string) =>
-  z.string({ error: `${label} không hợp lệ` }).trim().min(1, `Nhập ${label}`).max(max, `${label} tối đa ${max} ký tự`);
+const shortText = (max: number, label: string) => {
+  const Label = label.charAt(0).toUpperCase() + label.slice(1);
+  return z.string({ error: `${Label} không hợp lệ` }).trim().min(1, `Nhập ${label}`).max(max, `${Label} tối đa ${max} ký tự`);
+};
 const phone = z
   .string()
   .trim()
   .regex(/^(0|\+84)\d{9,10}$/, "Số điện thoại không hợp lệ");
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Giờ không hợp lệ (HH:MM)");
-const imageKey = z.string().regex(IMAGE_KEY_RE, "Ảnh không hợp lệ");
+/** Khóa ảnh do /api/uploads sinh; ảnh quán/deal/khiếu nại phải đúng loại (ảnh khiếu nại chỉ admin xem). */
+const imageKey = (purpose: "deal" | "store" | "complaint") =>
+  z
+    .string()
+    .regex(IMAGE_KEY_RE, "Ảnh không hợp lệ")
+    .refine((k) => k.startsWith(`${purpose}/`), "Ảnh không hợp lệ");
 
 export const storeInputSchema = z.object({
   name: shortText(80, "tên quán"),
@@ -25,7 +35,7 @@ export const storeInputSchema = z.object({
   lng: z.number().min(-180).max(180),
   phone,
   description: z.string().trim().max(1000, "Mô tả tối đa 1000 ký tự").default(""),
-  imageKey: imageKey.nullable().optional(),
+  imageKey: imageKey("store").nullable().optional(),
   bankName: shortText(60, "ngân hàng"),
   bankAccount: z
     .string()
@@ -47,7 +57,7 @@ export const dealInputSchema = z
     qtyTotal: z.number().int("Số lượng phải là số nguyên").min(1, "Số lượng tối thiểu 1").max(500, "Tối đa 500 suất"),
     pickupStart: hhmm,
     pickupEnd: hhmm,
-    imageKey: imageKey.nullable().optional(),
+    imageKey: imageKey("deal").nullable().optional(),
     allergyNote: z.string().trim().max(300, "Ghi chú tối đa 300 ký tự").default(""),
     items: z
       .array(z.object({ name: shortText(80, "tên món"), quantity: z.number().int().min(1).max(20) }))
@@ -79,7 +89,7 @@ export const pickupSchema = z.object({
 export const complaintInputSchema = z
   .object({
     reason: z.string().trim().min(10, "Mô tả lý do ít nhất 10 ký tự").max(1000, "Tối đa 1000 ký tự"),
-    photoKeys: z.array(imageKey).max(3, "Tối đa 3 ảnh").default([]),
+    photoKeys: z.array(imageKey("complaint")).max(3, "Tối đa 3 ảnh").default([]),
   })
   .and(refundBankSchema);
 
@@ -110,6 +120,24 @@ export const payoutCreateSchema = z.object({
 });
 
 export const resolveManualSchema = z.object({ note: z.string().trim().min(3, "Ghi chú cách xử lý").max(500) });
+
+/** BR-38: ghi một lượt xem deal/quán. */
+export const viewInputSchema = z.object({
+  kind: z.enum(["deal", "store"], { error: "Loại lượt xem không hợp lệ" }),
+  id: z.string().uuid("Mã không hợp lệ"),
+});
+
+/** BR-38: bật/tắt "Gợi ý theo sở thích". */
+export const personalizationSchema = z.object({ enabled: z.boolean({ error: "Giá trị bật/tắt không hợp lệ" }) });
+
+/** BR-36, BR-37: tìm/lọc quán trên trang bản đồ. */
+export const storeSearchSchema = z.object({
+  q: z.string().trim().max(60).optional(),
+  type: z.enum(["bakery", "cafe", "rice"]).optional(),
+  open: z.literal("1").optional(),
+  /** Quán cần mở sẵn trên bản đồ (từ trang quán). */
+  focus: z.string().uuid().optional(),
+});
 
 export const dealFilterSchema = z.object({
   type: z.enum(["bakery", "cafe", "rice"]).optional(),

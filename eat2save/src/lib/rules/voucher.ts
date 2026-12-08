@@ -1,4 +1,11 @@
+import type { OrderStatus } from "./order";
 import type { Settings } from "./settings";
+
+/**
+ * BR-26: các trạng thái tính là "tài khoản đã có đơn paid". Đơn expired / bị hủy / được hoàn
+ * (refund_pending, refunded) không tính ⇒ trả lại quyền dùng voucher.
+ */
+export const PAID_ORDER_STATUSES = ["paid", "completed", "no_show"] as const satisfies readonly OrderStatus[];
 
 /**
  * BR-26: voucher đơn đầu tự áp khi tài khoản chưa có đơn paid nào

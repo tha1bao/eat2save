@@ -2,6 +2,7 @@
 import appHandler from "vinext/server/app-router-entry";
 import { createDb } from "../src/db/client";
 import { closeOverdueDeals } from "../src/lib/data/deals";
+import { purgeOldViews } from "../src/lib/data/discovery";
 import { claimReminders, sweepExpiredOrders, sweepNoShows } from "../src/lib/data/orders";
 import { retryPendingEmails } from "../src/lib/data/outbox";
 import { expireStalePoints } from "../src/lib/data/points";
@@ -10,6 +11,7 @@ import { getSettings } from "../src/lib/data/settings";
 import { pickupReminder } from "../src/lib/email/templates";
 import { logSafe } from "../src/lib/log";
 import { appUrl, getMailer, sendEmail } from "../src/lib/server/context";
+import { buildCsp, isDocumentRequest, newNonce, withSecurityHeaders } from "../src/lib/server/headers";
 
 type Handler = { fetch: (req: Request, env: Env, ctx: ExecutionContext) => Promise<Response> };
 
@@ -42,11 +44,24 @@ async function everyFiveMinutes(env: Env, now: number) {
 async function daily(env: Env, now: number) {
   const db = createDb(env.DB);
   const n = await expireStalePoints(db, now, await getSettings(db)); // BR-27
-  logSafe("cron hằng ngày", { pointsExpired: n });
+  const views = await purgeOldViews(db, now); // BR-38: lịch sử xem giữ tối đa 90 ngày
+  logSafe("cron hằng ngày", { pointsExpired: n, viewsPurged: views });
 }
 
 export default {
-  fetch: (req: Request, env: Env, ctx: ExecutionContext) => (appHandler as unknown as Handler).fetch(req, env, ctx),
+  async fetch(req: Request, env: Env, ctx: ExecutionContext) {
+    const https = new URL(req.url).protocol === "https:";
+    let csp: string | undefined;
+    // CSP có nonce chỉ bật ở bản build (dev server của Vite tự chèn script nội tuyến không có nonce).
+    if (!import.meta.env.DEV && isDocumentRequest(req)) {
+      csp = buildCsp(newNonce(), https);
+      const headers = new Headers(req.headers);
+      headers.set("content-security-policy", csp); // vinext đọc nonce từ đây để gắn vào <script>
+      req = new Request(req, { headers });
+    }
+    const res = await (appHandler as unknown as Handler).fetch(req, env, ctx);
+    return withSecurityHeaders(res, { https, csp });
+  },
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     const now = Date.now();
     const job = controller.cron === "0 17 * * *" ? daily(env, now) : everyFiveMinutes(env, now);

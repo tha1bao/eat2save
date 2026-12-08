@@ -277,7 +277,8 @@ export const pointsLedger = sqliteTable(
     note: text("note").notNull().default(""),
     createdAt: integer("created_at").notNull(),
   },
-  (t) => [index("points_user_idx").on(t.userId, t.createdAt)],
+  // points_order_idx: tích điểm / trả điểm / trừ lại điểm theo đơn (tránh quét cả bảng khi sổ điểm lớn dần).
+  (t) => [index("points_user_idx").on(t.userId, t.createdAt), index("points_order_idx").on(t.orderId, t.kind)],
 );
 
 export const referrals = sqliteTable(
@@ -307,6 +308,39 @@ export const reviews = sqliteTable(
   },
   (t) => [index("reviews_store_idx").on(t.storeId)],
 );
+
+// ───────────── Gợi ý theo hành vi (BR-38) ─────────────
+/** BR-38: lượt xem deal/quán của khách (giữ 90 ngày). Cùng deal/quán trong một khung 30 phút chỉ 1 dòng. */
+export const userViews = sqliteTable(
+  "user_views",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["deal", "store"] }).notNull(),
+    /** Mã deal (kind = deal) hoặc mã quán (kind = store). */
+    targetId: text("target_id").notNull(),
+    storeId: text("store_id").notNull(),
+    /** Khung 30 phút (rules/recommend.ts → viewBucket). */
+    bucket: integer("bucket").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("user_views_once_uq").on(t.userId, t.kind, t.targetId, t.bucket),
+    index("user_views_user_idx").on(t.userId, t.createdAt),
+    index("user_views_created_idx").on(t.createdAt),
+  ],
+);
+
+/** BR-38: khách bật/tắt "Gợi ý theo sở thích". Không có dòng ⇒ đang bật (mặc định). */
+export const userPrefs = sqliteTable("user_prefs", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  personalize: integer("personalize", { mode: "boolean" }).notNull().default(true),
+  updatedAt: integer("updated_at").notNull(),
+});
 
 // ───────────── Đối soát ─────────────
 export const payoutPeriods = sqliteTable(
@@ -356,7 +390,7 @@ export const settings = sqliteTable("settings", {
   updatedAt: integer("updated_at").notNull(),
 });
 
-/** BR-31: hàng đợi email để gửi lại khi lỗi. */
+/** BR-31: hàng đợi email để gửi lại khi lỗi. BR-42: thư quá hạn ⇒ `failed`, không gửi. */
 export const emailOutbox = sqliteTable(
   "email_outbox",
   {
@@ -370,6 +404,8 @@ export const emailOutbox = sqliteTable(
     lastError: text("last_error"),
     createdAt: integer("created_at").notNull(),
     sentAt: integer("sent_at"),
+    /** BR-42: hạn riêng của thư (nhắc giờ lấy, đã thanh toán); NULL ⇒ chỉ áp ngưỡng 24 giờ. */
+    expiresAt: integer("expires_at"),
   },
   (t) => [index("outbox_status_idx").on(t.status, t.createdAt)],
 );

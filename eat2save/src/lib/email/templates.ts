@@ -1,3 +1,4 @@
+import { pickupEmailExpiry } from "../rules/email";
 import { formatVnd } from "../rules/money";
 import { formatVnDate, formatVnTime } from "../rules/time";
 import type { EmailMessage } from "../data/outbox";
@@ -65,6 +66,7 @@ export function orderPaid(to: string, o: OrderInfo): EmailMessage {
 <p>Đưa mã này (hoặc mã QR trong trang đơn) cho quán khi đến lấy.</p>${button(o.url, "Xem đơn")}`,
     ),
     text: `Thanh toán thành công. Mã lấy hàng: ${o.pickupCode}. Giờ lấy: ${pickupWindow(o)} tại ${o.storeName}. ${o.url}`,
+    expiresAt: pickupEmailExpiry("paid", o), // BR-42
   };
 }
 
@@ -74,6 +76,7 @@ export function pickupReminder(to: string, o: OrderInfo): EmailMessage {
     subject: `Còn 30 phút nữa đến giờ lấy hàng tại ${o.storeName}`,
     html: layout("Sắp đến giờ lấy hàng", `<p>Đơn ${esc(o.dealTitle)} tại <b>${esc(o.storeName)}</b> lấy trong khung <b>${pickupWindow(o)}</b>.</p>${button(o.url, "Xem mã lấy hàng")}`),
     text: `Sắp đến giờ lấy hàng: ${pickupWindow(o)} tại ${o.storeName}. ${o.url}`,
+    expiresAt: pickupEmailExpiry("reminder", o), // BR-42
   };
 }
 

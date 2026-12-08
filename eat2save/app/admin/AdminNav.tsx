@@ -13,7 +13,7 @@ const LINKS = [
 
 export function AdminNav({ current }: { current: string }) {
   return (
-    <nav aria-label="Menu admin" className="no-scrollbar -mx-3 mb-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+    <nav aria-label="Menu admin" className="no-scrollbar relative -mx-3 mb-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
       {LINKS.map(([href, label]) => (
         <Link
           key={href}

@@ -65,11 +65,16 @@ textarea {
   padding-right: max(0.75rem, env(safe-area-inset-right));
 }
 
-/* L-20: viền focus luôn nhìn thấy được khi dùng bàn phím */
-:focus-visible {
-  outline: 3px solid #1d4ed8;
-  outline-offset: 2px;
-  border-radius: 6px;
+/* L-20: viền focus luôn nhìn thấy được khi dùng bàn phím.
+   Nằm trong @layer base để lớp tiện ích Tailwind ghi đè được (vd. giữ rounded-full của chip khi focus).
+   Chỉ link kéo giãn của thẻ deal / thẻ đơn dùng focus-visible:outline-none, và thẻ cha đã vẽ viền thay
+   (has-[a:focus-visible]:outline) – nên không còn chuyện hai viền chồng nhau. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
 }
 
 .skip-link {
@@ -85,6 +90,28 @@ textarea {
 .skip-link:focus {
   top: 8px;
 }
+/* Link bỏ qua đặt trong một khối (vd. bỏ qua bản đồ): ẩn hẳn, chỉ hiện ở góc khối khi được focus. */
+.skip-inline {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip-inline:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 20;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  background: #14532d;
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -99,4 +126,89 @@ textarea {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* L-20: trang chủ trên điện thoại có hai lớp dính (thanh đầu trang 3.75rem + 1px, dải chip lọc 3.75rem) ⇒ chừa chỗ
+   để phần tử được focus bằng bàn phím hay neo #… không nằm khuất bên dưới. */
+@media (width < 40rem) {
+  html:has([data-sticky-filters]) {
+    scroll-padding-top: calc(8rem + env(safe-area-inset-top));
+  }
+}
+
+/* Bản đồ quán (/ban-do). Ghim là <button> nằm trong phần tử MapLibre định vị, để dùng được bằng bàn phím (L-20). */
+.map-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  border: 3px solid var(--color-brand-700);
+  background: #fff;
+  font-size: 1.25rem;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.map-pin[data-idle] {
+  border-color: #6b7280;
+}
+.map-pin[data-rec] {
+  border-color: #b45309;
+  background: #fef3c7;
+}
+.map-pin[aria-pressed="true"] {
+  transform: scale(1.2);
+  box-shadow: 0 0 0 4px rgb(21 128 61 / 0.35), 0 2px 6px rgb(0 0 0 / 0.3);
+}
+.map-pin__count {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.45rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.25rem;
+  border-radius: 9999px;
+  background: var(--color-brand-800);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.map-pin__star {
+  position: absolute;
+  bottom: -0.4rem;
+  left: -0.4rem;
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 9999px;
+  background: #b45309; /* chữ trắng 5.0:1 */
+  color: #fff;
+  font-size: 0.75rem;
+}
+.map-me {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 9999px;
+  border: 3px solid #fff;
+  background: #1d4ed8;
+  box-shadow: 0 0 0 3px rgb(29 78 216 / 0.35);
+}
+/* .store-map đứng trước để thắng CSS gốc của MapLibre dù file nào nạp sau. */
+.store-map.maplibregl-map {
+  font-family: var(--font-sans);
+}
+.store-map .maplibregl-popup-content {
+  border-radius: 0.75rem;
+  padding: 0.75rem 2.25rem 0.75rem 0.85rem;
+}
+.store-map .maplibregl-popup-close-button {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 1.25rem;
 }
